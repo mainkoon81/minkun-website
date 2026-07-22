@@ -1,0 +1,77 @@
+---
+title: "Distribution Collection"
+format: html
+execute:
+  echo: true
+  warning: true
+  message: true
+jupyter: python3
+category: "tools"
+author: "Minkun Kim"
+date: "1.18.2025"
+categories:
+  - tools
+comments:
+  utterances:
+    repo: "mainkoon81.github.io/minkun-website/"
+---
+
+
+
+## Distribution and Finance
+
+### 1. Distributions
+
+** - under development - ** A **distribution** is 
+
+
+| Transformation of Gaussian variable(s) | Derived distribution |
+|:---|:---|
+| $Z=\frac{X-\mu}{\sigma}, \text{ where } X \sim \mathcal{N}(\mu,\sigma^2)$ | Standard normal |
+| $\sum_{i=1}^k Z_i^2$ | Chi-square |
+| $\sqrt{Z_1^2+Z_2^2}$ | Rayleigh |
+| $\sqrt{Z_1^2+Z_2^2+Z_3^2}$ | Maxwell |
+| $\frac{Z}{\sqrt{U/\nu}}$ | Student's $t$ |
+| $\frac{U/\nu_1}{V/\nu_2}$ | $F$ distribution |
+| $\frac{Z_1}{Z_2}$ | Cauchy |
+| $\frac{U}{U+V}, \text{ where } U,V \text{ are chi-square}$ | Beta |
+| $\sum X_iX_i^\top, \text{ where } X_i \text{ are MVN}$ | Wishart |
+| Inverse of Wishart matrix | Inverse Wishart |
+| $X^\top A X$ | Quadratic-form / generalized chi-square family |
+| Conditioned Gaussian construction | Skew-normal |
+| $Y=e^X$ | Lognormal |
+
+
+
+
+![Figure 01. What is transformation?](images/trans.jpg){width="800"}
+
+
+::: callout-note
+What on earth is the **degrees of freedom** ??? Why confusing? 
+
+This is because you do not know what DF is describing. DF refers to a degrees of freedom in the **computation** of something. Something includes...mean? variance? summation? function? anything goes. 
+
+For example, consider the variance as a function of $x_1$, $x_2$, $x_3$, and $m$:
+
+$$
+\operatorname{Var}(X)=\frac{(x_1-m)^2+(x_2-m)^2+(x_3-m)^2}{2}.
+$$
+
+Why do we divide by 2 rather than 3?
+
+Look at the components used to compute this value: $x_1$, $x_2$, $x_3$, and $m$. The values $x_1$, $x_2$, and $x_3$ are observations, so they were previously unknown. But where does $m$ come from? It comes from $x_1$, $x_2$, and $x_3$, because $m=\frac{x_1+x_2+x_3}{3}.$ This is a sort of estimated value.
+
+What is the essence of variance? It is a representative value of the distances from the mean. Note, the sum of the deviations from the estimated mean - $m$ is
+
+$$
+\frac{(x_1-m)+(x_2-m)+(x_3-m)}{?}=\frac{x_1+x_2+x_3-3m}{?}=0.
+$$
+
+What does this mean? It means that by including an estimated value $m$ in the computation, as a result, the expression is constrained to move toward a particular value....yes, it is a reduced freedom of results. In this case, the computation results converges to zero. In other words, DF basically indicates the number of varying components - $x_1$, $x_2$, and $x_3$ - used in the computation, but the estimated quantity - $m$ that is derived from the same varying components is also used. Therefore, the degrees of freedom are $n-1$ where the number of observations - $x_1$, $x_2$,...$x_n$ - is $n$, while the estimated quantity - $m$, used here 1, so df is $n-1$.  
+
+:::
+
+
+
+

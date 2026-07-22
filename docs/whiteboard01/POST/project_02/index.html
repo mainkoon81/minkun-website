@@ -141,7 +141,7 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../../../whiteboard04/index.html"> 
-<span class="menu-text">Hobby</span></a>
+<span class="menu-text">AI Prof</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../../../cv/index.html"> 
@@ -210,7 +210,7 @@ window.Quarto = {
 
 <section id="dirichlet-process" class="level2">
 <h2 class="anchored" data-anchor-id="dirichlet-process">Dirichlet Process</h2>
-<p>The <strong>Dirichlet process (DP)</strong> is a stochastic process whose realizations are themselves probability distributions. It is widely used in Bayesian nonparametrics when one does not want to fix in advance a finite-dimensional parametric family for the unknown distribution. Instead of assuming, for example, that the data arise from a normal distribution with unknown parameters, the Dirichlet process places a prior directly on the space of probability measures.</p>
+<p>** - under development - ** The Dirichlet process (DP) is a stochastic process whose realizations are themselves probability distributions. It is widely used in Bayesian nonparametrics when one does not want to fix in advance a finite-dimensional parametric family for the unknown distribution. Instead of assuming, for example, that the data arise from a normal distribution with unknown parameters, the Dirichlet process places a prior directly on the space of probability measures.</p>
 <p>A Dirichlet process is written as</p>
 <p><span class="math display">\[
 G \sim \mathrm{DP}(\alpha, G_0),
@@ -453,7 +453,7 @@ G \sim \mathrm{DP}(\alpha, G_0),
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp("https:\/\/mainkoon81\.github\.io\/minkun-website\/");
+        var filterRegex = new RegExp('/' + window.location.host + '/');
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

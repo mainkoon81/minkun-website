@@ -1,0 +1,468 @@
+---
+title: "Bayesian Time Series I (Electricity price forecasting)"
+format: html
+execute:
+  echo: true
+  warning: true
+  message: true
+jupyter: python3
+category: "pricing"
+author: "Minkun Kim"
+date: "4.10.2026"
+categories:
+  - tools
+comments:
+  utterances:
+    repo: "mainkoon81.github.io/minkun-website/"
+---
+
+
+
+## Overview
+
+Electricity prices are difficult to forecast because both their **expected level** and their **uncertainty** change over time. The market can move from relatively calm hours to periods of high volatility, and isolated price spikes make Gaussian forecasting models particularly fragile.
+
+In this seminar project, I study probabilistic forecasting for Dutch day-ahead electricity prices. The objective is to estimate nine predictive quantiles for each of the next 24 delivery hours:
+
+$$
+\widehat Q_\tau(y_{T+h}\mid\mathcal D_T),
+\qquad h=1,\ldots,24,
+\qquad \tau\in\{0.1,0.2,\ldots,0.9\}.
+$$
+
+Here, $y_t$ is the Dutch electricity price at delivery hour $t$, and $\mathcal D_T$ contains all prices and covariates observed by forecast origin $T$.
+
+The proposed model is a **Bayesian dynamic regression with stochastic volatility (BDR-SV)**. It combines:
+
+1. time-varying regression coefficients, which allow relationships between prices and their drivers to evolve;
+2. Student-$t$ observation errors, which make the model less sensitive to isolated price spikes; and
+3. stochastic volatility, which lets predictive uncertainty expand and contract with market conditions.
+
+::: {.callout-tip title="Main result"}
+The proposed BDR-SV model achieved the lowest average pinball loss and CRPS among the models considered. Relative to Prophet, the strongest benchmark on these two metrics, both scores improved by approximately 9%. This improvement should nevertheless be interpreted alongside the model's 58.3% empirical coverage for a nominal 80% interval: the forecasts remained too narrow overall.
+:::
+
+## Forecasting design
+
+All models were estimated under the same forecasting design whenever their structure permitted it. The benchmark set comprised:
+
+- recursive ARX regression;
+- ARIMAX;
+- Prophet;
+- quantile regression;
+- distributional Student-$t$ regression; and
+- Student-$t$ BDR with a fixed observation scale, used as an ablation model.
+
+The models used lagged prices, calendar variables, Fourier seasonality, and external day-ahead market fundamentals.
+
+| Covariate group | Notation | Variables |
+|---|---:|---|
+| Hourly Fourier seasonality | $S_{H,t}\in\mathbb R^{1\times6}$ | Three harmonics, each represented by sine and cosine terms |
+| Monthly Fourier seasonality | $S_{M,t}\in\mathbb R^{1\times4}$ | Two harmonics, each represented by sine and cosine terms |
+| Calendar effects | $U_t\in\mathbb R^{1\times p_U}$ | Weekend, weekday, and holiday indicators; $p_U=1$ in the final design |
+| Lag effects | $L_t\in\mathbb R^{1\times p_L}$ | $y_{t-1}$, $y_{t-2}$, $y_{t-24}$, $y_{t-168}$, and the trailing 24- and 168-hour averages; $p_L=6$ |
+| External fundamentals | $Z_t\in\mathbb R^{1\times p_Z}$ | Load, solar and wind generation, residual load, cross-border flows, fuel and CO$_2$ prices, temperature, and wind-speed forecasts; $p_Z=13$ |
+
+: Covariate groups used in the forecasting experiment. {#tbl-covariates}
+
+The benchmark models offer useful probabilistic forecasts, but most keep their regression coefficients and distributional parameters fixed after estimation. That restriction is demanding in an electricity market, where the effect of load, renewable generation, fuel prices, and past prices can evolve. Exploratory analysis also indicated isolated spikes and episodes of heightened volatility. These observations motivated a dynamic model.
+
+## Model
+
+### Observation equation
+
+The proposed specification starts with
+
+$$
+y_t
+= \alpha_t
++ S_{H,t}\gamma_{H,t}
++ S_{M,t}\gamma_{M,t}
++ X_t\beta_t
++ \varepsilon_t,
+\qquad
+\varepsilon_t\sim t_\nu(0,\sigma_{\varepsilon,t}^2),
+$$ {#eq-observation}
+
+where
+
+$$
+X_t=(U_t,L_t,Z_t)\in\mathbb R^{1\times p},
+\qquad p=p_U+p_L+p_Z.
+$$
+
+The notation $t_\nu(0,\sigma_{\varepsilon,t}^2)$ denotes a Student-$t$ distribution with location zero, squared scale $\sigma_{\varepsilon,t}^2$, and $\nu$ degrees of freedom. Its variance is
+
+$$
+\operatorname{Var}(\varepsilon_t)
+=\frac{\nu}{\nu-2}\sigma_{\varepsilon,t}^2,
+\qquad \nu>2.
+$$
+
+The heavy tail helps the filter absorb an extreme hourly price without forcing all regression coefficients to react sharply.
+
+### Dynamic trend and coefficients
+
+The intercept follows a local-linear-trend model. Its level and slope evolve as
+
+$$
+\begin{aligned}
+\alpha_t^{(a)}
+&=\alpha_{t-1}^{(a)}+\alpha_{t-1}^{(b)}+w_t^{(a)},
+&w_t^{(a)}&\sim\mathcal N(0,{}^{[a]}\!\sigma_\alpha^2),\\
+\alpha_t^{(b)}
+&=\alpha_{t-1}^{(b)}+w_t^{(b)},
+&w_t^{(b)}&\sim\mathcal N(0,{}^{[b]}\!\sigma_\alpha^2).
+\end{aligned}
+$$
+
+The seasonal and regression coefficients follow first-order random walks:
+
+$$
+\begin{aligned}
+\gamma_{H,t}&=\gamma_{H,t-1}+w_t^{(H)},
+&w_t^{(H)}&\sim\mathcal N(0,{}^{[H]}\!\sigma_\gamma^2 I_6),\\
+\gamma_{M,t}&=\gamma_{M,t-1}+w_t^{(M)},
+&w_t^{(M)}&\sim\mathcal N(0,{}^{[M]}\!\sigma_\gamma^2 I_4),\\
+\beta_t&=\beta_{t-1}+w_t^{(\beta)},
+&w_t^{(\beta)}&\sim\mathcal N(0,\sigma_\beta^2 I_p).
+\end{aligned}
+$$
+
+This structure allows the influence of seasonality, lagged prices, and market fundamentals to change gradually rather than remain fixed across the sample.
+
+### Stochastic volatility
+
+To guarantee a positive observation scale, I model the log squared scale
+
+$$
+\ell_t=\log\sigma_{\varepsilon,t}^2
+$$
+
+as a mean-reverting AR(1) process:
+
+$$
+\ell_t
+=\mu_\ell+\phi_\ell(\ell_{t-1}-\mu_\ell)+\eta_t,
+\qquad
+\eta_t\sim\mathcal N(0,\tau_\ell^2).
+$$ {#eq-sv}
+
+The parameters have direct interpretations:
+
+- $\mu_\ell$ is the long-run mean of log volatility;
+- $\phi_\ell\in(0,1)$ controls the persistence of volatility episodes; and
+- $\tau_\ell^2$ controls the volatility of volatility.
+
+When $\tau_\ell^2=0$, stochastic volatility is switched off and $\ell_t\equiv\mu_\ell$. This gives the fixed-scale Student-$t$ BDR used as an ablation. Comparing it with BDR-SV isolates the value added by time-varying observation volatility.
+
+### State-space representation
+
+Define the observation vector and state vector as
+
+$$
+F_t=
+\begin{bmatrix}
+1 & 0 & S_{H,t} & S_{M,t} & X_t
+\end{bmatrix}^{\!\top},
+\qquad
+\theta_t=
+\begin{bmatrix}
+\alpha_t^{(a)} & \alpha_t^{(b)} & \gamma_{H,t} & \gamma_{M,t} & \beta_t
+\end{bmatrix}^{\!\top}.
+$$
+
+The zero in $F_t$ corresponds to the slope $\alpha_t^{(b)}$, which affects the observation indirectly through the level. The model becomes
+
+$$
+y_t=F_t^\top\theta_t+\varepsilon_t,
+\qquad
+\varepsilon_t\sim t_\nu(0,e^{\ell_t}),
+$$
+
+with state evolution
+
+$$
+\theta_t=G\theta_{t-1}+w_t^{(\theta)},
+\qquad
+w_t^{(\theta)}\sim\mathcal N(0,\Sigma_\theta),
+$$
+
+where
+
+$$
+G=
+\begin{bmatrix}
+G_\alpha&0&0&0\\
+0&I_6&0&0\\
+0&0&I_4&0\\
+0&0&0&I_p
+\end{bmatrix},
+\qquad
+G_\alpha=
+\begin{bmatrix}
+1&1\\
+0&1
+\end{bmatrix}, \qquad \Sigma_\theta =
+\begin{bmatrix}
+{}^{[a]}\!\sigma_\alpha^2 & 0 & 0 & 0 & 0 \\
+0 & {}^{[b]}\!\sigma_\alpha^2 & 0 & 0 & 0 \\
+0 & 0 & {}^{[H]}\!\sigma_\gamma^2 I_6 & 0 & 0 \\
+0 & 0 & 0 & {}^{[M]}\!\sigma_\gamma^2 I_4 & 0 \\
+0 & 0 & 0 & 0 & \sigma_\beta^2 I_p
+\end{bmatrix}.
+$$
+
+$\Sigma_\theta$ is block diagonal and determines how quickly each component of the state may evolve. In this implementation, these state innovation variances are constant; the time-varying second-moment component is the observation scale $e^{\ell_t}$.
+
+## Bayesian filtering
+
+At time $t$, the target is the joint filtering posterior
+
+$$
+p(\theta_t,\ell_t\mid\mathcal D_t),
+\qquad
+\mathcal D_t=\{y_1,\ldots,y_t,F_1,\ldots,F_t\}.
+$$
+
+Suppose the previous posterior is summarized by
+
+$$
+\theta_{t-1}\mid\mathcal D_{t-1}
+\approx\mathcal N(m_{t-1},C_{t-1}),
+\qquad
+\ell_{t-1}\mid\mathcal D_{t-1}
+\approx\mathcal N(m_{\ell,t-1},v_{\ell,t-1}).
+$$
+
+The one-step prior moments are
+
+$$
+\begin{aligned}
+\ddot m_t&=Gm_{t-1},
+&\ddot C_t&=GC_{t-1}G^\top+\Sigma_\theta,\\
+\ddot\ell_t&=\mu_\ell+\phi_\ell(m_{\ell,t-1}-\mu_\ell),
+&\ddot v_{\ell,t}&=\phi_\ell^2v_{\ell,t-1}+\tau_\ell^2.
+\end{aligned}
+$$
+
+Bayes' rule gives
+
+$$
+p(\theta_t,\ell_t\mid\mathcal D_t)
+=\frac{
+L(y_t\mid\theta_t,\ell_t)
+p_0(\theta_t\mid\mathcal D_{t-1})
+p_0(\ell_t\mid\mathcal D_{t-1})
+}{L(y_t\mid\mathcal D_{t-1})},
+$$
+
+where
+
+$$
+L(y_t\mid\theta_t,\ell_t)
+=t_\nu\!\left(y_t;F_t^\top\theta_t,e^{\ell_t}\right).
+$$
+
+The Student-$t$ likelihood is not conjugate to the Gaussian priors. Consequently, the usual Gaussian conditioning update is unavailable. I therefore use a Monte Carlo, moment-matched sequential update:
+
+1. draw candidate states from the one-step prior;
+2. deterministically correct the draws so their empirical moments match the intended prior moments;
+3. weight each corrected state using its Student-$t$ likelihood at the observed price; and
+4. collapse the weighted sample back to its first two moments for the next filtering step.
+
+::: {.callout-note collapse="true" title="Detailed filtering algorithm"}
+For $t=1,\ldots,T$:
+
+1. **Propagate the prior moments**
+
+   $$
+   \ddot m_t=Gm_{t-1},\qquad
+   \ddot C_t=GC_{t-1}G^\top+\Sigma_\theta,
+   $$
+
+   $$
+   \ddot\ell_t=\mu_\ell+\phi_\ell(m_{\ell,t-1}-\mu_\ell),\qquad
+   \ddot v_{\ell,t}=\phi_\ell^2v_{\ell,t-1}+\tau_\ell^2.
+   $$
+
+2. **Sample $M$ candidate states**
+
+   $$
+   \theta_t^{(i)}\sim\mathcal N(\ddot m_t,\ddot C_t),\qquad
+   \ell_t^{(i)}\sim\mathcal N(\ddot\ell_t,\ddot v_{\ell,t}).
+   $$
+
+3. **Moment-correct the sample** using its empirical mean and covariance, $(\bar\theta_t,\widehat C_t)$, and empirical log-volatility moments, $(\bar\ell_t,\widehat v_{\ell,t})$:
+
+   $$
+   \theta_t^{(i)}\leftarrow
+   \ddot m_t+
+   \ddot C_t^{1/2}
+   \widehat C_t^{-1/2}
+   (\theta_t^{(i)}-\bar\theta_t),
+   $$
+
+   $$
+   \ell_t^{(i)}\leftarrow
+   \ddot\ell_t+
+   (\ell_t^{(i)}-\bar\ell_t)
+   \sqrt{\frac{\ddot v_{\ell,t}}{\widehat v_{\ell,t}}}.
+   $$
+
+4. **Evaluate and normalize the likelihood weights**
+
+   $$
+   \widetilde\omega_t^{(i)}
+   =t_\nu\!\left(y_t;F_t^\top\theta_t^{(i)},e^{\ell_t^{(i)}}\right),
+   \qquad
+   \omega_t^{(i)}
+   =\frac{\widetilde\omega_t^{(i)}}{\sum_{j=1}^M\widetilde\omega_t^{(j)}}.
+   $$
+
+5. **Recover the posterior moments**
+
+   $$
+   m_t=\sum_{i=1}^M\omega_t^{(i)}\theta_t^{(i)},
+   \qquad
+   C_t=\sum_{i=1}^M\omega_t^{(i)}
+   (\theta_t^{(i)}-m_t)(\theta_t^{(i)}-m_t)^\top,
+   $$
+
+   $$
+   m_{\ell,t}=\sum_{i=1}^M\omega_t^{(i)}\ell_t^{(i)},
+   \qquad
+   v_{\ell,t}=\sum_{i=1}^M\omega_t^{(i)}
+   (\ell_t^{(i)}-m_{\ell,t})^2.
+   $$
+
+The corrected draws are not exact independent prior draws after the deterministic transformation. The update is therefore best understood as a **moment-matched assumed-density approximation**. Because the weighted sample is reduced to moments and new candidates are drawn at each time step, persistent importance weights do not accumulate across the full series.
+:::
+
+## From filtering to 24-hour forecasts
+
+At forecast origin $t$, filtering provides
+
+$$
+\theta_t\mid\mathcal D_t\approx\mathcal N(m_t,C_t),
+\qquad
+\ell_t\mid\mathcal D_t\approx\mathcal N(m_{\ell,t},v_{\ell,t}).
+$$
+
+The future state moments are propagated recursively:
+
+$$
+\widetilde m_t(h)=G\widetilde m_t(h-1),
+\qquad
+\widetilde C_t(h)=G\widetilde C_t(h-1)G^\top+\Sigma_\theta,
+$$
+
+starting from $\widetilde m_t(0)=m_t$ and $\widetilde C_t(0)=C_t$. The log-volatility moments at horizon $h$ are
+
+$$
+\widetilde\ell_t(h)
+=\mu_\ell+\phi_\ell^h(m_{\ell,t}-\mu_\ell),
+$$
+
+$$
+\widetilde v_{\ell,t}(h)
+=\phi_\ell^{2h}v_{\ell,t}
++\frac{\tau_\ell^2}{1-\phi_\ell^2}
+\left(1-\phi_\ell^{2h}\right).
+$$
+
+Forecasts are then generated by **posterior predictive path simulation**. Each simulated path carries its own future states, volatility, observation shocks, and price history. This last point matters because simulated prices such as $y_{t+h-1}$ and $y_{t+h-2}$ become lagged predictors at later horizons.
+
+For path $m=1,\ldots,M$ and horizon $h=1,\ldots,24$:
+
+$$
+\widehat y_{t+h}^{(m)}
+=F_{t+h}^{(m)\top}\theta_{t+h}^{(m)}
++\varepsilon_{t+h}^{(m)},
+\qquad
+\varepsilon_{t+h}^{(m)}\sim
+t_\nu\!\left(0,e^{\ell_{t+h}^{(m)}}\right).
+$$
+
+The empirical predictive quantile is
+
+$$
+\widehat Q_\tau(y_{t+h}\mid\mathcal D_t)
+=\operatorname{Quantile}_\tau
+\left(
+\widehat y_{t+h}^{(1)},\ldots,
+\widehat y_{t+h}^{(M)}
+\right).
+$$
+
+Path simulation therefore propagates four important sources of uncertainty jointly: the filtered state, future state evolution, future volatility, and feedback through lagged prices.
+
+## Implementation
+
+All non-binary predictors were standardized using training-sample moments. This places coefficients on comparable scales and makes the prior covariance $C_0$ and evolution covariance $\Sigma_\theta$ more interpretable.
+
+The principal initialization choices were:
+
+- **Training window:** May 2025 to May 2026.
+- **Initial state mean $m_0$:** ridge-stabilized OLS with $\lambda=10^{-2}$ to handle rank deficiency.
+- **Initial state covariance:** $C_0=I$.
+- **Evolution standard deviations:** $10^{-2}$ for the level, $10^{-6}$ for the slope, $10^{-4}$ for hourly seasonality and regression effects, and $10^{-5}$ for monthly seasonality.
+- **Initial log volatility:** its stationary distribution, with $m_{\ell,0}=\mu_\ell$ and $v_{\ell,0}=\tau_\ell^2/(1-\phi_\ell^2)$.
+- **Long-run log-volatility mean $\mu_\ell$:** initialized from the median-based residual variance of the ridge fit so that price spikes do not dominate the volatility level.
+- **Volatility persistence:** $\phi_\ell=0.98$, corresponding to slowly decaying, multi-day volatility episodes.
+- **Volatility shock size:** $\tau_\ell=0.10$. The stationary standard deviation of $\ell_t$ is approximately $0.50$, allowing the observation standard deviation to be roughly 30% higher or lower than its central level.
+- **Degrees of freedom:** $\nu=5$, providing robustness to price spikes without relying on an excessively heavy tail.
+
+## Evaluation
+
+Forecast quality was evaluated using four complementary metrics:
+
+- **average pinball loss**, which assesses the predicted quantiles directly;
+- **CRPS**, which assesses the complete predictive distribution;
+- **empirical 80% coverage**, the fraction of observed prices lying between the predicted 10th and 90th percentiles; and
+- **average 80% interval width**, a measure of forecast sharpness.
+
+Lower pinball loss and CRPS are better. For interval forecasts, the goal is not simply the narrowest interval: coverage should also be close to the nominal 80% level.
+
+| Model | Avg. pinball | CRPS | Coverage (0.80) | Interval width |
+|---|---:|---:|---:|---:|
+| ARX (Gaussian simulation) | 12.03 | 24.07 | 0.667 | 69.34 |
+| ARIMAX (Gaussian simulation) | 12.27 | 24.54 | 0.625 | 66.89 |
+| Prophet | 8.66 | 17.32 | **0.750** | 68.36 |
+| Quantile regression | 9.78 | 19.56 | 0.625 | 63.23 |
+| Distributional regression (Student-$t$) | 9.23 | 18.45 | 0.625 | 49.50 |
+| Student-$t$ BDR (fixed-scale ablation) | 9.63 | 19.26 | 0.458 | **43.06** |
+| **Student-$t$ BDR-SV (proposed)** | **7.92** | **15.85** | 0.583 | 46.12 |
+
+: Day-ahead probabilistic forecasting performance. {#tbl-performance}
+
+The BDR-SV model attained the best pinball and CRPS values. It also improved coverage relative to the fixed-scale BDR while increasing average interval width only from 43.06 to 46.12. This is consistent with the intended role of stochastic volatility: widening forecasts selectively when the market becomes volatile instead of applying a uniformly large scale.
+
+However, @tbl-performance also reveals an important limitation. BDR-SV's empirical 80% coverage was only 0.583, substantially below the nominal target. Prophet achieved 0.750 coverage, albeit with much wider intervals. The proposed model therefore produced the best distributional scores in this experiment, but it was not fully calibrated.
+
+![Median day-ahead forecasts across models. The black line with points is the observed electricity price.](images/plot_comp.png){#fig-median-forecast width=100%}
+
+As @fig-median-forecast shows, realized prices remained above most forecast medians during the later hours of the evaluation day. Most models missed this persistent late-day high-price regime, suggesting that the available predictors did not fully explain the transition. BDR-SV still performed best overall because it assigned more uncertainty to volatile periods without widening every forecast interval uniformly.
+
+## Conclusion
+
+The experiment supports the central modeling idea: probabilistic electricity-price forecasts benefit when both the conditional mean structure and the observation volatility can evolve over time. Dynamic coefficients allow market relationships to change, the Student-$t$ likelihood limits the influence of isolated spikes, and stochastic volatility adapts forecast dispersion to the current regime.
+
+The results also point to the next research question. The aim should not be merely to widen prediction intervals until nominal coverage is reached. A better model should identify **when** the market enters a different price or volatility regime and adapt the entire forecast distribution accordingly. Promising extensions include regime-switching dynamics, richer scarcity and balancing-market covariates, time-varying volatility parameters, and rolling-origin evaluation across more seasons and market regimes.
+
+## References
+
+Aguilar, O., & West, M. (2000). Bayesian dynamic factor models and portfolio allocation. *Journal of Business & Economic Statistics, 18*(3), 338-357.
+
+Ghosh, J. K., Delampady, M., & Samanta, T. (2006). *An introduction to Bayesian analysis: Theory and methods*. Springer.
+
+Kessy, A., Lewin, A., & Strimmer, K. (2018). Optimal whitening and decorrelation. *The American Statistician, 72*(4), 309-314.
+
+Naesseth, C. A., Lindsten, F., & Schön, T. B. (2019). Elements of sequential Monte Carlo. *Foundations and Trends in Machine Learning, 12*(3), 187-306.
+
+Pole, A., West, M., & Harrison, J. (2018). *Applied Bayesian forecasting and time series analysis*. Chapman and Hall/CRC.
+
+Wang, J.-Y. (2008). Variance reduction for multivariate Monte Carlo simulation. *Journal of Derivatives, 16*(1), 7.
+
+
+
