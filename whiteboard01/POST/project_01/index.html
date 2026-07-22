@@ -141,7 +141,7 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../../../whiteboard04/index.html"> 
-<span class="menu-text">Hobby</span></a>
+<span class="menu-text">AI Prof</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../../../cv/index.html"> 
@@ -209,7 +209,9 @@ window.Quarto = {
 </header>
 
 
-<p>A stochastic process is a collection of random variables indexed by time, space, or some other input. A stochastic process gives you a whole sequence (unknown function) of random outcomes. A <strong>Gaussian process (GP)</strong> is a stochastic process such that, for any finite set of input points, the corresponding random variables follow a joint multivariate normal distribution. A GP is known for a flexible nonparametric Bayesian model used for prediction, classification, or function approximation.</p>
+<p>A stochastic process is a collection of random variables indexed by time, space, or some other input. A stochastic process gives you a whole sequence (unknown function) of random outcomes. A <strong>Gaussian process (GP)</strong> is a stochastic process such that, for any finite set of input points, the corresponding random variables follow a joint multivariate normal distribution.</p>
+<p>For a Gaussian process, weak stationarity (with constant mean and variance) implies strong stationarity because any sequence of R.V. is multivariate normal, and a multivariate normal distribution is fully determined by its mean vector and covariance matrix. That is, its shape is guaranteed! Therefore, if the mean is constant and the covariance depends only on the lag, the entire joint distribution is invariant under time shifts.</p>
+<p>A GP is known for a flexible nonparametric Bayesian model used for prediction, classification, or function approximation.</p>
 <p>Rather than specifying a fixed functional form, a GP defines a <strong>probability distribution over functions</strong>. This makes it especially attractive when the underlying relationship between predictors and responses is too complex or unknown in advance.</p>
 <div class="quarto-figure quarto-figure-center page-columns page-full">
 <figure class="figure page-columns page-full">
@@ -513,9 +515,9 @@ y^*|\mathbf{Y},\mathbf{X},x^*\; \sim \;\mathbf{MVN}\Big( \; \mu^*, \; \Sigma^{*}
 </section>
 <section id="bibliography" class="level2">
 <h2 class="anchored" data-anchor-id="bibliography">Bibliography</h2>
-<p>[1] I. Kobyzev, S. J. D. Prince and M. A. Brubaker, “Normalizing Flows: An Introduction and Review of Current Methods,” in IEEE Transactions on Pattern Analysis and Machine Intelligence, vol.&nbsp;43, no. 11, pp.&nbsp;3964-3979.</p>
-<p>[2] Durkan, C., Bekasov, A., Murray, I., &amp; Papamakarios, G. (2019). Neural Spline Flows. Advances in Neural Information Processing Systems, abs/1906.04032. https://proceedings.neurips.cc/paper/2019/hash/7ac71d433f282034e088473244df8c02-Abstract.html</p>
-<p>[3] Radev, S. T., Mertens, U. K., Voss, A., Ardizzone, L., &amp; Kothe, U. (2022). BayesFlow: Learning Complex Stochastic Models With Invertible Neural Networks. IEEE Transactions on Neural Networks and Learning Systems, 33(4), 1452–1466.</p>
+<p>[1] Antoran, Javier. “Scalable Bayesian inference in the era of deep learning: from Gaussian processes to deep neural networks.” arXiv preprint arXiv:2404.19157 (2024).</p>
+<p>[2] Seeger, Matthias. “Gaussian processes for machine learning.” International journal of neural systems 14, no. 02 (2004): 69-106.</p>
+<p>[3] Roberts, Stephen, Michael Osborne, Mark Ebden, Steven Reece, Neale Gibson, and Suzanne Aigrain. “Gaussian processes for time-series modelling.” Philosophical Transactions of the Royal Society A: Mathematical, Physical and Engineering Sciences 371, no. 1984 (2013).</p>
 
 
 </section>
