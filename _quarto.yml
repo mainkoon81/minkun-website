@@ -13,7 +13,7 @@ website:
     
     # your sub-pages
     left:
-      - text: "Research"
+      - text: "Publication"
         href: research/index.qmd
       - text: "Financial Math"
         href: whiteboard01/index.qmd

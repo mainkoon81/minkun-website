@@ -16,6 +16,11 @@ comments:
     repo: "mainkoon81.github.io/minkun-website/"
 ---
 
+[Open the paper](images/EUREF_Class.pdf){.btn .btn-primary target="_blank"}
+
+
+
+
 ## Product Requirements Document (PRD)
 
 ### [A]. Overview 

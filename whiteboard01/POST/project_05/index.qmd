@@ -1,5 +1,5 @@
 ---
-title: "Bayesian Time Series I (Electricity price forecasting)"
+title: "Bayesian Time Series I (price forecasting)"
 format: html
 execute:
   echo: true
@@ -10,7 +10,7 @@ category: "pricing"
 author: "Minkun Kim"
 date: "4.10.2026"
 categories:
-  - tools
+  - Pricing
 comments:
   utterances:
     repo: "mainkoon81.github.io/minkun-website/"
@@ -32,11 +32,27 @@ $$
 
 Here, $y_t$ is the Dutch electricity price at delivery hour $t$, and $\mathcal D_T$ contains all prices and covariates observed by forecast origin $T$.
 
+
+## Dataset
+This study uses Dutch electricity prices from May 2025 to May 2026, sourced from the ENTSO-E Transparency Platform website, together with fundamental predictors such as residual load, renewable generation, wind speed, and temperature.
+
+![](images/datatt.png){
+  width="80%"
+  fig-align="left"
+  fig-alt="ENTSO-E Transparency Platform logo"
+}
+
+**Source:** [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/)
+
+
+
+## Core Idea
 The proposed model is a **Bayesian dynamic regression with stochastic volatility (BDR-SV)**. It combines:
 
 1. time-varying regression coefficients, which allow relationships between prices and their drivers to evolve;
 2. Student-$t$ observation errors, which make the model less sensitive to isolated price spikes; and
 3. stochastic volatility, which lets predictive uncertainty expand and contract with market conditions.
+
 
 ::: {.callout-tip title="Main result"}
 The proposed BDR-SV model achieved the lowest average pinball loss and CRPS among the models considered. Relative to Prophet, the strongest benchmark on these two metrics, both scores improved by approximately 9%. This improvement should nevertheless be interpreted alongside the model's 58.3% empirical coverage for a nominal 80% interval: the forecasts remained too narrow overall.
@@ -53,6 +69,13 @@ All models were estimated under the same forecasting design whenever their struc
 - distributional Student-$t$ regression; and
 - Student-$t$ BDR with a fixed observation scale, used as an ablation model.
 
+![](images/bench.png){
+  width="80%"
+  fig-align="left"
+  fig-alt="fixed coefficient"
+}
+
+
 The models used lagged prices, calendar variables, Fourier seasonality, and external day-ahead market fundamentals.
 
 | Covariate group | Notation | Variables |
@@ -66,6 +89,14 @@ The models used lagged prices, calendar variables, Fourier seasonality, and exte
 : Covariate groups used in the forecasting experiment. {#tbl-covariates}
 
 The benchmark models offer useful probabilistic forecasts, but most keep their regression coefficients and distributional parameters fixed after estimation. That restriction is demanding in an electricity market, where the effect of load, renewable generation, fuel prices, and past prices can evolve. Exploratory analysis also indicated isolated spikes and episodes of heightened volatility. These observations motivated a dynamic model.
+
+![](images/whatif.png){
+  width="100%"
+  fig-align="left"
+  fig-alt="fixed coefficient"
+}
+
+
 
 ## Model
 
@@ -215,6 +246,37 @@ $$
 
 $\Sigma_\theta$ is block diagonal and determines how quickly each component of the state may evolve. In this implementation, these state innovation variances are constant; the time-varying second-moment component is the observation scale $e^{\ell_t}$.
 
+
+
+In compact form, the filtering recursion is
+
+$$
+\left\{
+(\theta_{t-1},\ell_{t-1})\mid\mathcal D_{t-1}
+\longrightarrow
+p_0(\theta_t,\ell_t\mid\mathcal D_{t-1})
+\xrightarrow{\;L(y_t\mid\theta_t,\ell_t)\;}
+p(\theta_t^*,\ell_t^*\mid\mathcal D_t)
+\right\}_{t=1}^{T}.
+$$ {#eq-filtering-recursion}
+
+$$
+\underbrace{
+p(\theta_{t-1},\ell_{t-1}\mid\mathcal D_{t-1})
+}_{\text{previous posterior}}
+\longrightarrow
+\underbrace{
+p_0(\theta_t,\ell_t\mid\mathcal D_{t-1})
+}_{\text{one-step prior}}
+\xrightarrow{\;L(y_t\mid\theta_t,\ell_t)\;}
+\underbrace{
+p(\theta_t^*,\ell_t^*\mid\mathcal D_t)
+}_{\text{updated posterior}},
+\qquad t=1,\ldots,T.
+$$
+
+
+
 ## Bayesian filtering
 
 At time $t$, the target is the joint filtering posterior
@@ -338,6 +400,9 @@ For $t=1,\ldots,T$:
 
 The corrected draws are not exact independent prior draws after the deterministic transformation. The update is therefore best understood as a **moment-matched assumed-density approximation**. Because the weighted sample is reduced to moments and new candidates are drawn at each time step, persistent importance weights do not accumulate across the full series.
 :::
+
+![](images/algo.png){}
+
 
 ## From filtering to 24-hour forecasts
 
