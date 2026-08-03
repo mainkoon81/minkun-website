@@ -9,7 +9,7 @@
 <meta name="author" content="Minkun Kim">
 <meta name="dcterms.date" content="2026-04-10">
 
-<title>Bayesian Time Series I (Electricity price forecasting) – Minkun Kim</title>
+<title>Bayesian Time Series I (price forecasting) – Minkun Kim</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -125,7 +125,7 @@ window.Quarto = {
             <ul class="navbar-nav navbar-nav-scroll me-auto">
   <li class="nav-item">
     <a class="nav-link" href="../../../research/index.html"> 
-<span class="menu-text">Research</span></a>
+<span class="menu-text">Publication</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../../../whiteboard01/index.html"> 
@@ -177,9 +177,9 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Bayesian Time Series I (Electricity price forecasting)</h1>
+<h1 class="title">Bayesian Time Series I (price forecasting)</h1>
   <div class="quarto-categories">
-    <div class="quarto-category">tools</div>
+    <div class="quarto-category">Pricing</div>
   </div>
   </div>
 
@@ -219,6 +219,19 @@ window.Quarto = {
 \qquad \tau\in\{0.1,0.2,\ldots,0.9\}.
 \]</span></p>
 <p>Here, <span class="math inline">\(y_t\)</span> is the Dutch electricity price at delivery hour <span class="math inline">\(t\)</span>, and <span class="math inline">\(\mathcal D_T\)</span> contains all prices and covariates observed by forecast origin <span class="math inline">\(T\)</span>.</p>
+</section>
+<section id="dataset" class="level2">
+<h2 class="anchored" data-anchor-id="dataset">Dataset</h2>
+<p>This study uses Dutch electricity prices from May 2025 to May 2026, sourced from the ENTSO-E Transparency Platform website, together with fundamental predictors such as residual load, renewable generation, wind speed, and temperature.</p>
+<div class="quarto-figure quarto-figure-left">
+<figure class="figure">
+<p><img src="images/datatt.png" class="img-fluid quarto-figure quarto-figure-left figure-img" style="width:80.0%" alt="ENTSO-E Transparency Platform logo"></p>
+</figure>
+</div>
+<p><strong>Source:</strong> <a href="https://transparency.entsoe.eu/">ENTSO-E Transparency Platform</a></p>
+</section>
+<section id="core-idea" class="level2">
+<h2 class="anchored" data-anchor-id="core-idea">Core Idea</h2>
 <p>The proposed model is a <strong>Bayesian dynamic regression with stochastic volatility (BDR-SV)</strong>. It combines:</p>
 <ol type="1">
 <li>time-varying regression coefficients, which allow relationships between prices and their drivers to evolve;</li>
@@ -250,6 +263,11 @@ window.Quarto = {
 <li>distributional Student-<span class="math inline">\(t\)</span> regression; and</li>
 <li>Student-<span class="math inline">\(t\)</span> BDR with a fixed observation scale, used as an ablation model.</li>
 </ul>
+<div class="quarto-figure quarto-figure-left">
+<figure class="figure">
+<p><img src="images/bench.png" class="img-fluid quarto-figure quarto-figure-left figure-img" style="width:80.0%" alt="fixed coefficient"></p>
+</figure>
+</div>
 <p>The models used lagged prices, calendar variables, Fourier seasonality, and external day-ahead market fundamentals.</p>
 <div id="tbl-covariates" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -302,6 +320,11 @@ Table&nbsp;1: Covariate groups used in the forecasting experiment.
 </figure>
 </div>
 <p>The benchmark models offer useful probabilistic forecasts, but most keep their regression coefficients and distributional parameters fixed after estimation. That restriction is demanding in an electricity market, where the effect of load, renewable generation, fuel prices, and past prices can evolve. Exploratory analysis also indicated isolated spikes and episodes of heightened volatility. These observations motivated a dynamic model.</p>
+<div class="quarto-figure quarto-figure-left">
+<figure class="figure">
+<p><img src="images/whatif.png" class="img-fluid quarto-figure quarto-figure-left figure-img" style="width:100.0%" alt="fixed coefficient"></p>
+</figure>
+</div>
 </section>
 <section id="model" class="level2">
 <h2 class="anchored" data-anchor-id="model">Model</h2>
@@ -428,6 +451,30 @@ G_\alpha=
 \end{bmatrix}.
 \]</span></p>
 <p><span class="math inline">\(\Sigma_\theta\)</span> is block diagonal and determines how quickly each component of the state may evolve. In this implementation, these state innovation variances are constant; the time-varying second-moment component is the observation scale <span class="math inline">\(e^{\ell_t}\)</span>.</p>
+<p>In compact form, the filtering recursion is</p>
+<p><span id="eq-filtering-recursion"><span class="math display">\[
+\left\{
+(\theta_{t-1},\ell_{t-1})\mid\mathcal D_{t-1}
+\longrightarrow
+p_0(\theta_t,\ell_t\mid\mathcal D_{t-1})
+\xrightarrow{\;L(y_t\mid\theta_t,\ell_t)\;}
+p(\theta_t^*,\ell_t^*\mid\mathcal D_t)
+\right\}_{t=1}^{T}.
+\tag{3}\]</span></span></p>
+<p><span class="math display">\[
+\underbrace{
+p(\theta_{t-1},\ell_{t-1}\mid\mathcal D_{t-1})
+}_{\text{previous posterior}}
+\longrightarrow
+\underbrace{
+p_0(\theta_t,\ell_t\mid\mathcal D_{t-1})
+}_{\text{one-step prior}}
+\xrightarrow{\;L(y_t\mid\theta_t,\ell_t)\;}
+\underbrace{
+p(\theta_t^*,\ell_t^*\mid\mathcal D_t)
+}_{\text{updated posterior}},
+\qquad t=1,\ldots,T.
+\]</span></p>
 </section>
 </section>
 <section id="bayesian-filtering" class="level2">
@@ -544,6 +591,7 @@ v_{\ell,t}=\sum_{i=1}^M\omega_t^{(i)}
 </div>
 </div>
 </div>
+<p><img src="images/algo.png" class="img-fluid"></p>
 </section>
 <section id="from-filtering-to-24-hour-forecasts" class="level2">
 <h2 class="anchored" data-anchor-id="from-filtering-to-24-hour-forecasts">From filtering to 24-hour forecasts</h2>
