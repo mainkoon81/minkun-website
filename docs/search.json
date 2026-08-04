@@ -193,7 +193,7 @@
     "href": "cv/index.html",
     "title": "Curriculum vitae",
     "section": "",
-    "text": "Download current CV\n  \n\n\n  \n\n\nView the tutorial for this template (+ download link)"
+    "text": "Download current CV"
   },
   {
     "objectID": "research/index.html",
@@ -264,6 +264,20 @@
     "title": "Bayesian Time Series I (price forecasting)",
     "section": "",
     "text": "Electricity prices are difficult to forecast because both their expected level and their uncertainty change over time. The market can move from relatively calm hours to periods of high volatility, and isolated price spikes make Gaussian forecasting models particularly fragile.\nIn this seminar project, I study probabilistic forecasting for Dutch day-ahead electricity prices. The objective is to estimate nine predictive quantiles for each of the next 24 delivery hours:\n\\[\n\\widehat Q_\\tau(y_{T+h}\\mid\\mathcal D_T),\n\\qquad h=1,\\ldots,24,\n\\qquad \\tau\\in\\{0.1,0.2,\\ldots,0.9\\}.\n\\]\nHere, \\(y_t\\) is the Dutch electricity price at delivery hour \\(t\\), and \\(\\mathcal D_T\\) contains all prices and covariates observed by forecast origin \\(T\\)."
+  },
+  {
+    "objectID": "whiteboard01/POST/project_05/index.html#dataset",
+    "href": "whiteboard01/POST/project_05/index.html#dataset",
+    "title": "Bayesian Time Series I (price forecasting)",
+    "section": "Dataset",
+    "text": "Dataset\nThis study uses Dutch electricity prices from May 2025 to May 2026, sourced from the ENTSO-E Transparency Platform website, together with fundamental predictors such as residual load, renewable generation, wind speed, and temperature.\n\n\n\n\n\nSource: ENTSO-E Transparency Platform"
+  },
+  {
+    "objectID": "whiteboard01/POST/project_05/index.html#core-idea",
+    "href": "whiteboard01/POST/project_05/index.html#core-idea",
+    "title": "Bayesian Time Series I (price forecasting)",
+    "section": "Core Idea",
+    "text": "Core Idea\nThe proposed model is a Bayesian dynamic regression with stochastic volatility (BDR-SV). It combines:\n\ntime-varying regression coefficients, which allow relationships between prices and their drivers to evolve;\nStudent-\\(t\\) observation errors, which make the model less sensitive to isolated price spikes; and\nstochastic volatility, which lets predictive uncertainty expand and contract with market conditions.\n\n\n\n\n\n\n\nTipMain result\n\n\n\nThe proposed BDR-SV model achieved the lowest average pinball loss and CRPS among the models considered. Relative to Prophet, the strongest benchmark on these two metrics, both scores improved by approximately 9%. This improvement should nevertheless be interpreted alongside the model’s 58.3% empirical coverage for a nominal 80% interval: the forecasts remained too narrow overall."
   },
   {
     "objectID": "whiteboard01/POST/project_05/index.html#forecasting-design",
@@ -446,19 +460,5 @@
     "title": "My AI Application",
     "section": "",
     "text": "In my past,….\n\nView my artwork (+ download link)\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nCordoba VS Sophia\n\n\n\nSpace\n\n\n\n\n\n\n\n\n\nOct 28, 2025\n\n\nMinkun Kim\n\n\n\n\n\nNo matching items"
-  },
-  {
-    "objectID": "whiteboard01/POST/project_05/index.html#dataset",
-    "href": "whiteboard01/POST/project_05/index.html#dataset",
-    "title": "Bayesian Time Series I (price forecasting)",
-    "section": "Dataset",
-    "text": "Dataset\nThis study uses Dutch electricity prices from May 2025 to May 2026, sourced from the ENTSO-E Transparency Platform website, together with fundamental predictors such as residual load, renewable generation, wind speed, and temperature.\n\n\n\n\n\nSource: ENTSO-E Transparency Platform"
-  },
-  {
-    "objectID": "whiteboard01/POST/project_05/index.html#core-idea",
-    "href": "whiteboard01/POST/project_05/index.html#core-idea",
-    "title": "Bayesian Time Series I (price forecasting)",
-    "section": "Core Idea",
-    "text": "Core Idea\nThe proposed model is a Bayesian dynamic regression with stochastic volatility (BDR-SV). It combines:\n\ntime-varying regression coefficients, which allow relationships between prices and their drivers to evolve;\nStudent-\\(t\\) observation errors, which make the model less sensitive to isolated price spikes; and\nstochastic volatility, which lets predictive uncertainty expand and contract with market conditions.\n\n\n\n\n\n\n\nTipMain result\n\n\n\nThe proposed BDR-SV model achieved the lowest average pinball loss and CRPS among the models considered. Relative to Prophet, the strongest benchmark on these two metrics, both scores improved by approximately 9%. This improvement should nevertheless be interpreted alongside the model’s 58.3% empirical coverage for a nominal 80% interval: the forecasts remained too narrow overall."
   }
 ]
