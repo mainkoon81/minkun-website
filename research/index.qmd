@@ -3,7 +3,7 @@ title: "My Publications"
 title-block-banner: true
 ---
 
-### PhD Thesis: Risk Premium Development with Model Risk
+### ADAPT Centre Project: Insurance Risk Premium Development with Model Risk
 
 <img src="convolution.jpg" style="height: 100%; width: 100%; object-fit: contain" onclick="window.open('https://doras.dcu.ie/30936/', 'blank');"/>
 

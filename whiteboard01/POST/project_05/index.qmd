@@ -20,6 +20,13 @@ comments:
 
 ## Overview
 
+![](images/dutch.png){
+  width="100%"
+  fig-align="left"
+  fig-alt="fixed coefficient"
+}
+
+
 Electricity prices are difficult to forecast because both their **expected level** and their **uncertainty** change over time. The market can move from relatively calm hours to periods of high volatility, and isolated price spikes make Gaussian forecasting models particularly fragile.
 
 In this seminar project, I study probabilistic forecasting for Dutch day-ahead electricity prices. The objective is to estimate nine predictive quantiles for each of the next 24 delivery hours:

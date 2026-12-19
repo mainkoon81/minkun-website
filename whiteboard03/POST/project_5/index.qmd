@@ -1,0 +1,3321 @@
+---
+title: "Towards Lichterfelde-Ost 100% Energy Transition"
+subtitle: "From Hourly Electricity System Modelling to Renewable Investment Valuation"
+format:
+  html:
+    code-fold: true          # code hidden behind a "Code" button; recruiters skim, engineers click
+    toc: true                # table of contents on the side, so readers can jump to results
+    toc-depth: 3
+    fig-width: 9
+    fig-height: 5
+engine: knitr                # R engine (replaces jupyter: python3)
+execute:
+  echo: true                 # code is included, just folded
+  warning: false             # keep R warnings out of the published page
+  message: false             # keep package start-up messages out
+jupyter: python3
+category: "Resilience"
+author: "Minkun Kim" 
+date: "2026-10-18"
+categories:
+  - Resilience
+comments:
+  utterances:
+    repo: "mainkoon81.github.io/minkun-website"
+---
+
+![On 3 January 2026, an arson attack on a cable bridge over the Teltow Canal cut power to around 45,000 households and 2,200 businesses in south-west Berlin. It became the longest outage in the city’s post-war history. With temperatures below freezing, many homes also lost their heating, because gas boilers need electricity to run. A Berliner Kurier live blog reported an 83-year-old woman found dead after the outage. Another outlet reported two deaths “in connection with” the attack.](images/latenight.png){width="1000"}
+
+Lichterfelde-Ost, Berlin is the first test bed of my 100% energy transition experiment. Today, more than four in five of its buildings are heated by gas or oil. Its rooftops could host about 20 times more solar power than is installed. That raises a practical question: 
+
+ - **how much of its own energy could it supply, and what would that energy be worth?**
+ 
+ - **Under what market and financing conditions would investment in local renewable generation (PV in particular) become economically viable?**
+
+While the original project investigates both electricity and heat, the main focus of this study is electricity system modelling and renewable investment valuation. The detailed thermal energy analysis is provided in the appendix, with its implications for electricity demand incorporated into the main analysis. 
+
+
+::: {.callout-note appearance="minimal"}
+This research was developed in collaboration with **Zukunftslust e.V.** and **inno2grid GmbH**. My contribution focused on energy demand modelling, renewable supply assessment, hourly supply-demand matching and subsequent economic analysis.
+:::
+
+
+::: {.callout-important title="In one minute HIGHLIGHTS"}
+
+- **Rooftop PV potential:** Full capacity: 14,623 kWp across 592 suitable 
+  buildings, approximately 20 times the existing installed capacity.
+
+- **Heating transition:** 17 proposed heating clusters could cover 
+  74% of annual heat demand, with individual air-source heat pumps 
+  serving the remaining buildings (see Appendix).
+
+- **The hard hour is a winter evening:** No solar generation, 
+  high heating demand, and heat pumps that require electricity.
+
+- **Market value of solar:** An assumed 2028 baseload forward price 
+  of €85/MWh and a solar capture rate of 62% imply a capture price 
+  of €52.70/MWh ([EEX](https://www.eex.com/en/market-data/market-data-hub)).
+  
+- **Bad news: Do Not Invest Now!** Neither revenue structure is financially viable under 
+  the assumed costs and market conditions. The estimated LCOE of €90–101/MWh 
+  substantially exceeds the expected selling price - €52.70/MWh.
+
+- **Merchant vs PPA:** For a hypothetical 3 MWp solar park at Stadion 
+  Lichterfelde, expected first-year merchant revenue (€166,005) exceeds PPA 
+  revenue (€139,104) by 19.3%.
+
+- **Bankability:** Despite lower expected revenue, the PPA reduces revenue 
+  uncertainty and increases illustrative debt capacity from €606,000 to €658,000
+  (+8.5%), based on P90 cash flow and a minimum DSCR of 1.30.
+
+- **Invest now or wait?** Applying the Dixit–Pindyck real-option framework, 
+  the illustrative optimal investment threshold is €6 million in the future in project value, 
+  against an initial CAPEX of €3 million. The model favours deferring investment
+  on this project until the project value reaches to €6 million.
+
+:::
+
+
+## § The site: Lichterfelde-Ost
+
+![Study boundary over ALKIS building footprints (QGIS, EPSG:3035).](images/boundary.png){width="900"}
+
+![We drew the Lichterfelde-Ost neighbourhood boundary as a polygon in geojson.io and saved it as quartier_boundary.geojson, then used it in QGIS to clip national datasets down to just our site: the Zensus 2022 (German census) 100 m grids for population, building age, heating fuel and heating system, and the Energieatlas PV-locations layer..](images/jsonboundary.png){width="900"}
+
+![](images/whatdowehave.png){width="800"}
+**Remarks:** 4,216 residents in [2,410 dwellings]{style="color: red"} on 0.82 km². One building, Bethel hospital, holds 41% of the non-residential floor area, so averages might hide most of the risk.
+
+
+
+
+
+
+
+
+
+
+
+## § Study Framework
+
+**Annual totals are a trap!!!!!** Even if a neighbourhood generates as much electricity 
+as it consumes over an entire year, this does not necessarily mean that it is energy self-sufficient. Solar generation is concentrated during daylight hours and varies substantially across seasons. The hours when solar produces nothing can be the hours when heating and lighting peak. Electricity demand, by contrast, follows consumption patterns that do not necessarily coincide with renewable generation.
+
+To capture this temporal mismatch, the study constructs a common hourly dataset consisting of 8,760 observations, one for each hour of the reference year 2023.
+
+The analytical framework is organised into five phases, progressing from physical electricity system modelling to economic valuation and investment decisions.
+
+![](images/StudyFramework.png){width="700"}
+
+## > Phase 1 — Electricity Demand Modelling
+*Task:* Estimate annual electricity consumption and construct hourly demand profiles, accounting for building characteristics, consumption behaviour and heating electrification. We construct an hourly electricity demand profile for Lichterfelde-Ost, covering all 8,760 hours of the [reference year 2023]{style="color: red; font-weight: bold;"}.
+
+
+[*[1a] Two fundamental steps:*]{style="color: green"}
+
+- 1. Estimate annual electricity consumption based on building 
+   characteristics and energy consumption benchmarks.
+   
+- 2. Disaggregate annual consumption into hourly demand using 
+   category-specific standard load profiles.
+
+
+
+
+[*[1b] Building Classification:*]{style="color: green"}
+
+Electricity consumption varies considerably depending on 
+the function of a building. Private households typically 
+exhibit **morning and evening** consumption peaks, whereas 
+hospitals and care facilities operate **24 hours** continuously. Schools 
+and offices, by contrast, concentrate their electricity consumption during **working hours**.
+
+To account for these differences, I classified the buildings 
+within the study boundary into three major categories using 
+**Zensus 2022** and **ALKIS Berlin** data.
+
+| Building class | Buildings | Floor area (m²) | Share |
+|:---|---:|---:|---:|
+| Private dwellings | 655 | 199,586 | 69.1% |
+| Commercial residence | 13 | 29,733 | 10.3% |
+| Non-residential | 40 | 59,429 | 20.6% |
+| **Total** | **708** | **288,748** | **100%** |
+
+: Building inventory within the study boundary. {#tbl-buildings}
+
+![](images/bldcomposition.png){width="600"}
+
+[*[1c] Annual Electricity Demand Estimation:*]{style="color: green"}
+
+In the absence of comprehensive metered electricity 
+consumption data, annual demand is estimated using 
+building-specific consumption benchmarks.
+
+
+- **For private households**, the [number of dwellings]{.underline} is considered a more appropriate estimation basis than floor area, as electricity consumption is primarily associated with household appliances, lighting and daily activities.
+
+    According to Stromspiegel für Deutschland, the adopted annual electricity consumption range is 1,200–2,500 kWh per dwelling.
+
+    Let $N$ denote the number of dwellings and $e/d$ the annual electricity consumption per dwelling.
+$$
+D_{\mathrm{private}} = N \times e/d
+$$
+    With 2,410 dwellings within the study boundary, the estimated annual electricity demand ranges from:
+$$
+D_{\mathrm{private}}^{\mathrm{low}}
+= 2,410 \times 1,200
+= 2,892,000 \text{ kWh}
+$$
+    to:
+$$
+D_{\mathrm{private}}^{\mathrm{high}}
+= 2,410 \times 2,500
+= 6,025,000 \text{ kWh}
+$$
+    The central estimate is obtained using the midpoint 
+of the consumption range:
+$$
+D_{\mathrm{private}}
+= 2,410 \times \frac{1,200+2,500}{2}
+= 4,458.5 \text{ MWh/a}
+$$
+
+
+
+
+
+
+
+
+
+
+
+ - **For commercial residential buildings**, including residential care facilities, dwelling counts are not available. Annual electricity consumption is therefore estimated using [floor area]{.underline} .
+
+    Let $A$ denote the total floor area and $e/m^2$ the annual electricity consumption benchmark per square metre.
+$$
+D_{\mathrm{com-res}} = A \times e/m^2
+$$
+    Using the consumption benchmark of 54 kWh/m²/a from the ( [BMG,Curacon](https://www.bundesgesundheitsministerium.de/fileadmin/Dateien/5_Publikationen/Pflege/Sonstiges/Curacon_BMG_Gutachten_Evaluation_Energieverbrauch_Stationaere_Pflege_barrierefrei_092023_sig_1.pdf)) (2023) study:
+$$
+D_{\mathrm{com-res}}
+= 29,733 \times 54
+\approx 1,606 \text{ MWh/a}
+$$
+
+
+
+
+
+
+
+ - **Non-residential buildings** exhibit heterogeneous consumption patterns depending on their operational functions. Rather than applying a uniform benchmark, the building stock is divided into [five functional categories]{.underline} , each with a corresponding electricity consumption benchmark.
+$$
+D_{\mathrm{non-res}}
+= \sum_{j=1}^{5} A_j \times e_j/m^2
+$$
+    where $A_j$ is the relevant floor area of category $j$, and $e_j/m^2$ is its annual electricity consumption benchmark in kWh/m²/a. The benchmarks are based on the ([German federal guidelines for energy consumption indicators in existing non-residential buildings](https://geg-info.de/geg/210503_bmwi_bmi_regeln_energieverbrauchskennwerte_nichtwohnbestand.pdf)) (2021). The result is:
+$$
+D_{\mathrm{non-res}}
+= 806 + 157+ 142 + 51 + 17 \approx 1,173 \text{ MWh/a}
+$$    
+
+
+
+
+[*[1d] Total Annual Electricity Demand:*]{style="color: green"}
+
+Combining the estimated annual electricity consumption 
+across the three building categories, we obtain:
+
+$$
+D_{\mathrm{total}} =
+D_{\mathrm{private}} +
+D_{\mathrm{com-res}} +
+D_{\mathrm{non-res}}
+= 4,458.5 + 1,606 + 1,173
+$$
+
+
+$$
+\boxed{D_{\mathrm{total}} = 7,237.5 \text{ MWh/a}}
+$$
+
+The estimated total annual electricity demand of Lichterfelde-Ost is therefore approximately 
+[**7.2375 GWh/a**]{style="background-color: #FFF59D; color: black;"}. This represents the scale of the baseline electricity demand within the neighbourhood before accounting for additional consumption arising from future heating electrification. However, this annual estimate does not reveal when electricity is required. To assess the extent to which local renewable generation can satisfy electricity demand, we must disaggregate these annual estimates into [8,760 hourly observations]{style="color: red"}.
+
+
+
+[*[1e] From Annual Electricity Demand to Hourly Electricity Demand*]{style="color: green"}
+
+To capture this temporal dimension, I adopt [Standard Load Profiles (SLPs)]{.underline}, known as 
+*Standardlastprofile* in Germany, published by the ([German Association of Energy and Water Industries (BDEW)](https://flrd.github.io/standardlastprofile/articles/slp-electricity.html)). These profiles represent typical electricity consumption patterns across different consumer categories, accounting for variations in the time of day, day of the week and season.
+
+
+
+
+
+ - **Selection of Standard Load Profiles**
+
+    Rather than applying a single load profile to the entire neighbourhood, I construct seven independent electricity demand streams, each reflecting the operational characteristics of its corresponding consumer category.
+
+    | Consumption category | Annual demand (MWh/a) | BDEW profile | Consumption characteristics |
+    |:---|---:|:---:|:---|
+    | Private residence | 4,458.5 | H25 | Evening peaks, seasonal variation |
+    | Commercial residence | 1,606 | G3 | Continuous operation |
+    | Hospital | 806 | G3 | Continuous operation |
+    | School | 157 | G1 | Weekday operation, school holidays |
+    | Office | 142 | G1 | Weekday working hours |
+    | Assembly | 51 | G6 | Weekend-oriented consumption |
+    | Shop | 17 | G0 | General commercial consumption |
+    | **Total** | **7,237.5** | | |
+    The underlying assumption is that buildings with similar operational characteristics exhibit similar temporal consumption patterns, even if their annual electricity consumption differs substantially.
+    
+    
+
+ - **Establishing a Common Hourly Timeline**
+
+    Before constructing the individual demand profiles, I establish a [common temporal reference]{.underline} for both electricity demand and renewable generation. The reference year is 2023, comprising 8,760 consecutive hourly observations. Two time conventions are used for different purposes:
+
+    - **Coordinated Universal Time (UTC):** Used as the 
+    master time index for integrating electricity demand, 
+    weather observations and PV generation.
+
+    - **Berlin local time (Europe/Berlin):** Used to represent 
+    consumer behaviour, working hours, weekends, public 
+    holidays and school holidays.
+
+    Why do we need both UTC and Berlin local time? This distinction is particularly important because of [daylight saving time]{.underline}. Human consumption behaviour follows Berlin local clock time, whereas electricity generation and weather datasets must be aligned on a consistent physical timeline (UTC). 
+    
+    ![](images/UTC.png){width="400"}
+    ```{r}
+    #| label: master-hourly-index
+
+    library(standardlastprofile)
+    library(dplyr)
+    library(lubridate)
+    library(readr)
+
+    Sys.setenv(TZ = "UTC")
+
+    YEAR <- 2023
+
+    hour_index <- tibble(
+        #Master key for supply-demand matching
+        timestamp = seq(from = as.POSIXct(paste0(YEAR, "-01-01 00:00:00"), tz = "UTC"),
+        to = as.POSIXct(paste0(YEAR, "-12-31 23:00:00"), tz = "UTC"),
+        by = "1 hour"
+      )
+    ) 
+
+    N <- nrow(hour_index)
+
+    hours_df <- hour_index |>
+      mutate( 
+        timestamp_berlin = with_tz(timestamp, "Europe/Berlin"),
+        #Calendar and holiday classification
+        local_date = as.Date(timestamp_berlin, tz = "Europe/Berlin"),
+        #Hourly consumer behaviour classification
+        local_clock = format(timestamp_berlin, format = "%H:%M", tz = "Europe/Berlin")
+      )
+
+    ```
+
+
+
+ - **Construction of Hourly Standard Load Profiles**
+
+    The R package `standardlastprofile` provides access to BDEW standard load profiles through the function `slp_electricity()`.
+
+    - **Calendar adjustment:** Electricity consumption patterns differ between weekdays, weekends and public holidays. To reflect local consumption behaviour, I incorporate Berlin-specific public holidays into the profile generation process, including International Women's Day on 8 March.
+    
+    ```{r}
+    #| label: berlin-holidays
+
+    berlin_holidays <- as.Date(c(
+      "2023-01-01",
+      "2023-03-08",
+      "2023-04-07",
+      "2023-04-10",
+      "2023-05-01",
+      "2023-05-18",
+      "2023-05-29",
+      "2023-10-03",
+      "2023-12-25",
+      "2023-12-26"
+    ))
+
+    profile_holidays <- unique( c(berlin_holidays, as.Date(paste0(YEAR + 1L, "-01-01"))
+    ))
+    ```
+    - **Temporal aggregation:** The original BDEW profiles provide average power in watts at 15-minute intervals. Since our analytical framework operates at an hourly resolution, each quarter-hourly power value must first be converted into energy consumption:
+    $$
+    e_{i,t,q} = \frac{P_{i,t,q} \times 0.25}{1000}
+    $$ where $P_{i,t,q}$ represents the average power in watts for consumption category $i$, hour $t$ and quarter-hour interval $q$. The hourly energy value is then obtained by summing the four quarter-hourly energy values:
+    $$
+    p_{i,t} = \sum_{q=1}^{4} e_{i,t,q}
+    $$ This converts the original quarter-hourly power profiles into hourly energy profiles measured in kWh.
+    
+    - **Timestamp alignment:** The hourly BDEW profiles are matched to the master UTC timeline using Berlin local dates and clock times. This preserves local consumption behaviour while maintaining a consistent physical timeline for subsequent supply-demand matching.
+
+    - **Normalisation:** The hourly energy values describe the temporal distribution of electricity consumption rather than the actual consumption of the neighbourhood. Therefore, each hourly value is divided by the sum of all hourly values:
+    $$
+    w_{i,t} =
+    \frac{p_{i,t}}{\sum_{s=1}^{8760}p_{i,s}}
+    $$
+    By construction,
+    $$
+    \sum_{t=1}^{8760} w_{i,t} = 1
+    $$ The resulting normalised profile represents the proportion of annual electricity demand allocated to each hour of the year.
+    
+    ```{r}
+    #| label: construct-slp-profiles
+
+    get_slp_profile <- function(profile_id) {
+
+      # 1. Generate quarter-hourly BDEW profiles
+      slp_raw <- slp_electricity(
+        profile_id = profile_id,
+        start_date = as.character(min(hours_df$local_date)),
+        end_date   = as.character(max(hours_df$local_date)),
+        holidays   = profile_holidays
+      )
+
+      # 2. Convert power into hourly energy
+      slp_hourly <- slp_raw |>
+        mutate(
+          kwh = watts * 0.25 / 1000,
+          profile_hour = floor_date(start_time, "hour"),
+          local_date = as.Date(profile_hour, tz = "UTC"),
+          local_clock = format(profile_hour, format = "%H:%M", tz = "UTC")
+        ) |>
+        group_by(local_date, local_clock) |>
+        summarise(n_quarters = n(), kwh = sum(kwh), .groups = "drop")
+    
+      # 3. 8,760 UTC-aligned hourly energy values
+      profile <- hours_df |>
+        select(timestamp, local_date, local_clock) |>
+        left_join(
+          slp_hourly,
+          by = c("local_date", "local_clock")
+        ) |>
+        arrange(timestamp)
+
+      # 4. Normalise hourly energy values (Dimensionless hourly weights)
+      profile |>
+        mutate(share = kwh / sum(kwh)) |> select(timestamp, share)
+    } #-------------------------------------------------------------------------
+    
+    
+    
+    
+    profile_H25 <- get_slp_profile("H25")
+    profile_G3  <- get_slp_profile("G3")
+    profile_G1  <- get_slp_profile("G1")
+    profile_G6  <- get_slp_profile("G6")
+    profile_G0  <- get_slp_profile("G0")
+    
+    ```
+
+ - **Visualising Electricity Consumption Patterns**
+
+
+    Having constructed the five normalised BDEW profiles, I examine their temporal characteristics before allocating annual electricity demand. At this stage, the profiles represent [consumption behaviour rather than consumption volume]{.underline}.
+
+    - **Daily consumption patterns:** To examine how electricity consumption varies throughout the day, I calculate the average hourly weight for each of the 24 Berlin local clock hours. Let $w_{i,t}$ denote the normalised hourly weight for profile $i$ at time $t$. The average weight for clock hour $h$ is given by
+    $$
+    \bar{w}_{i,h} =
+    \frac{1}{|\mathcal{T}_h|}
+    \sum_{t \in \mathcal{T}_h} w_{i,t}
+    $$
+    where $\mathcal{T}_h$ denotes the set of observations corresponding to clock hour $h$. This allows us to identify typical consumption peaks and compare the operational characteristics of different consumer categories.
+    ```{r}
+    #| label: combine-slp-profiles
+
+    library(ggplot2)
+    
+    profiles_long <- bind_rows(
+      H25 = profile_H25,
+      G3  = profile_G3,
+      G1  = profile_G1,
+      G6  = profile_G6,
+      G0  = profile_G0,
+      .id = "profile_id"
+    ) |>
+      mutate(
+        timestamp_berlin = with_tz(timestamp, "Europe/Berlin"),
+        clock_hour = hour(timestamp_berlin),
+        weekday = wday(timestamp_berlin, week_start = 1),
+        month = month(timestamp_berlin)
+      )
+    
+    #| label: fig-slp-daily
+    #| fig-cap: "Average daily electricity consumption patterns by BDEW profile."
+    #| fig-width: 9
+    #| fig-height: 7
+    
+    daily_profiles <- profiles_long |>
+      group_by(profile_id, clock_hour) |>
+      summarise(
+        mean_share = mean(share),
+        .groups = "drop"
+      ) |>
+      mutate(
+        demand_index = mean_share * N
+      )
+    
+    ggplot(
+      daily_profiles,
+      aes(x = clock_hour, y = demand_index)
+    ) +
+      geom_hline(
+        yintercept = 1,
+        linetype = "dashed",
+        colour = "grey50"
+      ) +
+      geom_line(
+        colour = "black",
+        linewidth = 0.9
+      ) +
+      facet_wrap(
+        ~ profile_id,
+        ncol = 2
+      ) +
+      scale_x_continuous(
+        breaks = seq(0, 24, by = 4)
+      ) +
+      labs(
+        title = "Daily Electricity Consumption Patterns",
+        subtitle = "Annual average hourly consumption = 1.0",
+        x = "Hour of day (Berlin local time)",
+        y = "Relative consumption"
+      ) +
+      theme_classic(base_size = 12) +
+      theme(
+        strip.background = element_rect(
+          fill = "white",
+          colour = "black"
+        ),
+        strip.text = element_text(face = "bold")
+      )
+    ```
+    The relative consumption index uses the annual average hourly consumption of each profile as its reference value.
+
+    $$
+    \bar{d}_i = \frac{D_i^{\mathrm{annual}}}{N}
+    $$
+    where
+    
+    - $i$: BDEW standard load profile (H25, G3, G1, G6 or G0).
+    - $N$: Total number of hours in the reference year
+      ($N = 8760$ for 2023).
+    - $D_i^{\mathrm{annual}}$: Total annual electricity demand
+      associated with profile $i$ (MWh/a).
+    - $\bar{d}_i$: Annual average hourly electricity
+      demand associated with profile $i$ (kWh).
+
+
+    | BDEW profile | Category | $D_i^{\mathrm{annual}}$ (MWh/a) | $\bar{d}_i$ (kWh) |
+    |:---:|:---|---:|---:|
+    | H25 | Private residence | 4,458.5 | 508.96 |
+    | G3 | Commercial residence + Hospital | 2,412 | 275.34 |
+    | G1 | School + Office | 299 | 34.13 |
+    | G6 | Assembly | 51 | 5.82 |
+    | G0 | Shop | 17 | 1.94 |
+    | **Total** | | **7,237.5** | **826.20** |
+
+    : Annual average hourly electricity consumption by BDEW profile.
+
+    A relative consumption of 1 corresponds to the annual average hourly consumption $\bar{d}_i$ of the respective profile.
+
+
+
+ - **Allocating Annual Demand to Hourly Intervals**
+
+    The final step in temporal disaggregation is to convert the normalised hourly weights into absolute electricity consumption. For each consumption category $j$, hourly electricity
+demand is calculated as
+
+    $$
+    d_{j,t} = D_j^{\mathrm{annual}} \times w_{i(j),t}
+    $$
+
+    where
+    
+    - $d_{j,t}$: Electricity demand of category $j$
+      at hour $t$ (kWh).
+    - $D_j^{\mathrm{annual}}$: Annual electricity demand
+      of category $j$ (kWh).
+    - $w_{i(j),t}$: Normalised hourly weight of the
+      BDEW profile assigned to category $j$.
+    
+    Since the hourly weights sum to 1,
+    
+    $$
+    \sum_{t=1}^{N} w_{i(j),t} = 1
+    $$
+    
+    the estimated annual electricity demand is preserved:
+    
+    $$
+    \sum_{t=1}^{N} d_{j,t} = D_j^{\mathrm{annual}}
+    $$
+    
+    This ensures that [temporal disaggregation changes
+    the distribution of electricity consumption,
+    but not its annual volume]{.underline}.
+
+
+    ```{r}
+    #| label: hourly-demand-allocation
+    
+    hourly_electricity <- tibble(
+      timestamp = hours_df$timestamp,
+      private_residence    = 4458.5 * 1000 * profile_H25$share,
+      commercial_residence = 1606   * 1000 * profile_G3$share,
+      hospital             = 806    * 1000 * profile_G3$share,
+      school               = 157    * 1000 * profile_G1$share,
+      office               = 142    * 1000 * profile_G1$share,
+      assembly             = 51     * 1000 * profile_G6$share,
+      shop                 = 17     * 1000 * profile_G0$share
+    )
+    
+    ```
+
+
+ - **Aggregating Hourly Electricity Demand**
+
+    The total electricity demand of the neighbourhood
+    at hour $t$ is obtained by summing electricity
+    consumption across all seven building categories.
+    
+    $$
+    d_t^{\mathrm{total}} = \sum_{j=1}^{7} d_{j,t}
+    $$
+    
+    where
+    
+    - $d_{j,t}$: Electricity demand of category $j$
+      at hour $t$ (kWh).
+    - $d_t^{\mathrm{total}}$: Total neighbourhood
+      electricity demand at hour $t$ (kWh).
+    
+    This produces a continuous hourly electricity demand
+    series covering the entire reference year.
+    
+    The resulting series forms the basis for
+    [hourly supply-demand matching]{.underline}
+    with local renewable electricity generation.
+    
+    ```{r}
+    #| label: aggregate-hourly-electricity
+
+    hourly_electricity <- hourly_electricity |>
+      mutate(
+        total_electricity_kwh =
+          private_residence +
+          commercial_residence +
+          hospital +
+          school +
+          office +
+          assembly +
+          shop
+      )
+
+    head(hourly_electricity)
+    
+    annual_total_mwh <-
+     sum(hourly_electricity$total_electricity_kwh) / 1000
+
+    annual_total_mwh
+    
+    ```
+    
+    
+    
+ - **Full-year Neighbourhood Electricity Demand Profile**
+
+    Having aggregated electricity consumption across all building categories, we now examine the
+resulting neighbourhood-level demand profile.
+
+    $$
+    D_s = \sum_{t \in \mathcal{T}_s}
+    d_t^{\mathrm{total}}
+    $$
+
+    where
+
+    - $D_s$: Total electricity demand on day $s$ (kWh).
+    - $\mathcal{T}_s$: Set of hourly intervals
+      belonging to day $s$.
+    - $d_t^{\mathrm{total}}$: Total neighbourhood
+      electricity demand at hour $t$ (kWh).
+
+
+    ```{r}
+    #| label: fig-annual-electricity-demand
+    #| fig-cap: "Estimated daily electricity demand in Lichterfelde-Ost throughout 2023."
+    #| fig-width: 10
+    #| fig-height: 4
+
+    daily_electricity <- hourly_electricity |>
+      mutate(
+        date = as.Date(timestamp, tz = "UTC")
+      ) |>
+      group_by(date) |>
+      summarise(
+        demand_mwh = sum(total_electricity_kwh) / 1000,
+        .groups = "drop"
+      )
+
+    ggplot(
+      daily_electricity,
+      aes(x = date, y = demand_mwh)
+    ) +
+      geom_line(
+        colour = "black",
+        linewidth = 0.5
+      ) +
+      geom_hline(
+        yintercept = mean(daily_electricity$demand_mwh),
+        colour = "red",
+        linetype = "dashed"
+      ) +
+      scale_x_date(
+        date_breaks = "1 month",
+        date_labels = "%b"
+      ) +
+      labs(
+        title = "Annual Electricity Demand Profile",
+        subtitle = "Red dashed line: annual average daily demand",
+        x = NULL,
+        y = "Daily electricity demand (MWh)"
+      ) +
+      theme_classic(base_size = 12)
+    ```
+
+
+
+
+
+## > Phase 2 — Electricity Supply Modelling
+*Task:* Quantify existing and potential rooftop PV capacity and construct hourly generation profiles using spatial data and PVGIS simulations. The objective is to construct an hourly electricity generation series that can be directly compared with the demand series developed in Phase 1.
+
+
+[*[2a] Estimating Existing PV Capacity:*]{style="color: green"}
+
+The first step is to examine the current level of local renewable electricity generation. Since the project boundary does not directly correspond to administrative postcode boundaries, I estimate the existing PV capacity using a proportional allocation of registered PV capacity from the two overlapping postcode areas.
+
+| Postcode | Registered PV capacity (kWp) | Allocation share |
+|:---:|---:|---:|
+| 12207 | 2,900 | 21.4% |
+| 12247 | 2,370 | 5.4% |
+
+: Existing PV capacity based on [Marktstammdatenregister(MaStR)](https://www.marktstammdatenregister.de/).
+
+![](images/postcode.png){width="600"}
+
+The estimated installed PV capacity within the project boundary is therefore
+
+$$
+C_{\mathrm{PV}}^{\mathrm{existing}}
+= \sum_{z=1}^{2} C_z \times a_z
+$$
+
+where
+
+- $C_z$: Registered PV capacity in postcode area $z$ (kWp).
+- $a_z$: Proportional allocation factor for postcode area $z$.
+
+Substituting the corresponding values,
+
+$$
+C_{\mathrm{PV}}^{\mathrm{existing}}
+= 2900 \times 0.214 + 2370 \times 0.054 \approx 749 \text{ kWp}
+$$
+This establishes the [baseline installed PV capacity]{.underline} against which the full rooftop development scenario will be evaluated.
+
+Of course, this is a proportional estimate rather than a building-level inventory of installed PV systems. It implicitly assumes that installed capacity is distributed proportionally according to the allocation factors. This can be our methodological limitation. 
+
+Having estimated the existing installed PV capacity, annual electricity generation can be approximated
+using the equivalent full-load hours.
+
+$$
+E_{\mathrm{PV}}^{\mathrm{existing}}
+= C_{\mathrm{PV}}^{\mathrm{existing}} \times H_{\mathrm{FL}}
+$$
+where
+
+- $E_{\mathrm{PV}}^{\mathrm{existing}}$: Estimated annual
+  electricity generation from existing PV systems (kWh/a).
+- $C_{\mathrm{PV}}^{\mathrm{existing}}$: Existing installed
+  PV capacity (kWp).
+- $H_{\mathrm{FL}}$: Annual equivalent full-load hours (KWh/KWp).
+
+Using 1,012 equivalent full-load hours for the
+2023 reference year,
+
+$$
+E_{\mathrm{PV}}^{\mathrm{existing}}
+= 749 \times 1012
+\approx 758 \text{ MWh/a}
+$$
+Compared with the estimated annual electricity
+demand of 7,237.5 MWh, the existing PV systems
+generate electricity equivalent to approximately
+
+$$
+\frac{758}{7237.5} \times 100
+= 10.47\%
+$$
+
+of the neighbourhood's annual electricity demand.
+
+
+[*[2b] Estimating Maximum Rooftop PV Capacity:*]{style="color: green"}
+
+
+To evaluate the neighbourhood's renewable electricity potential, I conduct a roof-level assessment using building and PV potential datasets. The assessment covers 592 buildings and 1,086 roof planes, considering the following characteristics:
+
+- Available roof surface area.
+- Roof orientation (azimuth).
+- Roof inclination (tilt).
+- Heritage protection and roof suitability.
+- Number of PV panels that can be accommodated.
+
+Assuming a rated capacity of 400 Wp per panel, the total potential PV capacity is calculated as
+
+$$
+C_{\mathrm{PV}}^{\mathrm{potential}}
+= \sum_{r \in \mathcal{R}} n_r \times c
+$$
+
+where
+
+- $\mathcal{R}$: Set of suitable roof planes.
+- $n_r$: Number of PV panels accommodated on roof plane $r$.
+- $c$: Rated capacity per panel (0.4 kWp).
+
+Based on the rooftop assessment, using ([Solar Potential Calculator](https://gdi.berlin.de/geonetwork/srv/api/records/d721672d-e309-4fcf-8159-92e405637d1a)), we can identify that a total of 36,557 PV panels can be accommodated.
+
+![](images/solarEXAM.png){width="600"}
+
+$$
+\begin{aligned}
+C_{\mathrm{PV}}^{\mathrm{potential}}
+&= 36,557 \times 0.4\\
+&= 14,622.8 \text{ kWp} \approx 14.62 \text{ MWp}
+\end{aligned}
+$$
+
+This represents the [estimated technical rooftop PV potential]{.underline} under the full development scenario.
+
+
+[*[2c] Constructing Hourly PV Generation Profiles:*]{style="color: green"}
+
+Electricity generation from rooftop PV systems depends not only on installed capacity but also on roof orientation and panel inclination. Rather than simulating each roof plane individually, I classify the roof planes into representative orientation sectors and inclination bands.
+
+![](images/combination.png){width="600"}
+
+Combining eight orientation sectors with four inclination bands produces 32 representative
+roof configurations. For each configuration, I use [PVGIS](https://re.jrc.ec.europa.eu/pvg_tools/en/) to estimate the hourly electricity generation of a reference 1 kWp PV system for 2023. This approach captures the heterogeneous solar generation patterns across the neighbourhood without requiring individual roof-level simulations.
+
+
+
+[*[2d] Retrieving Hourly PV Generation Data:*]{style="color: green"}
+
+Having established the rooftop PV capacity potential of Lichterfelde-Ost, I now investigate how electricity generation varies across the 32 representative rooftop configurations throughout the year. For this purpose, I retrieve hourly electricity generation profile (shape) through the [Photovoltaic Geographical Information System (PVGIS)](https://re.jrc.ec.europa.eu/pvg_tools/en/) API, using the following simulation parameters.
+
+| Parameter | Specification |
+|:---|:---|
+| Latitude | 52.4347° |
+| Longitude | 13.3260° |
+| Reference year | 2023 |
+| Reference PV capacity | 1 kWp |
+| System losses | 14% |
+| Radiation database | PVGIS-SARAH3 |
+| Mounting type | Free-standing |
+| Terrain horizon | Enabled |
+| Time zone | UTC |
+
+The reference year and time zone are consistent with the electricity demand model, enabling [direct hourly supply-demand matching]{.underline}.
+
+![](images/solarSIM.png){width="600"}
+
+```{r}
+#| label: pv-simulation-parameters
+
+library(dplyr)
+library(readr)
+library(lubridate)
+library(purrr)
+
+Sys.setenv(TZ = "UTC")
+
+LAT  <- 52.4347
+LON  <- 13.3260
+YEAR <- 2023
+
+LOSS       <- 14
+RADDB      <- "PVGIS-SARAH3"
+MOUNTING   <- "free"
+USEHORIZON <- 1
+
+FLAT_ROOF_TILT <- 30
+FLAT_ROOF_AS_SOUTH <- TRUE
+
+POTENTIAL_KWP <- 14622.8
+INSTALLED_KWP <- 749
+```
+
+
+Using these parameters, I retrieve [32 hourly PV power output profiles]{.underline}, one for each combination of orientation and inclination.
+
+```{r}
+#| label: retrieve-hourly-pvgis
+#| cache: true
+
+bins <- read_csv("pv_bins_for_pvgis.csv", show_col_types = FALSE)
+
+bins <- bins |>
+  mutate(
+    tilt_used = ifelse(
+      grepl("^flat", tilt_band),
+      FLAT_ROOF_TILT,
+      pvgis_tilt_deg
+    )
+  )
+
+pairs <- bins |> distinct(pvgis_azimuth_deg, tilt_used)
+
+pvgis_hourly <- function(azimuth, tilt) {
+
+  url <- sprintf(
+    paste0(
+      "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?",
+      "lat=%f&lon=%f&startyear=%d&endyear=%d",
+      "&pvcalculation=1&peakpower=1&loss=%f",
+      "&angle=%f&aspect=%f",
+      "&raddatabase=%s&mountingplace=%s&usehorizon=%d",
+      "&outputformat=csv"
+    ),
+    LAT, LON, YEAR, YEAR, LOSS,
+    tilt, azimuth, RADDB, MOUNTING, USEHORIZON
+  )
+
+  raw <- readLines(url, warn = FALSE)
+
+  i0 <- grep("^time,P,", raw)
+  stopifnot(length(i0) == 1)
+
+  body <- raw[(i0 + 1):length(raw)]
+  body <- body[grepl("^[0-9]{8}:", body)]
+
+  parts <- strsplit(body, ",", fixed = TRUE)
+
+  tibble(
+    stamp = vapply(parts, `[`, "", 1),
+    watts = as.numeric(vapply(parts, `[`, "", 2))
+  ) |>
+    mutate(
+      timestamp = as.POSIXct(
+        substr(stamp, 1, 11),
+        format = "%Y%m%d:%H",
+        tz = "UTC"
+      )
+    ) |>
+    select(timestamp, watts)
+}
+
+series <- pmap(
+  list(pairs$pvgis_azimuth_deg, pairs$tilt_used),
+  function(az, ti) {
+    d <- pvgis_hourly(az, ti)
+    Sys.sleep(0.3)
+    d |>
+      mutate(
+        pvgis_azimuth_deg = az,
+        tilt_used = ti
+      )
+  }
+  
+) |> bind_rows()
+
+dim(series)
+
+series |> print(n = 10)
+```
+
+The resulting dataset contains $32 \times 8,760 = 280,320$ hourly power output observations (W) for a 1 kWp reference system.
+
+
+
+
+[*[2e] Normalising Hourly PV Generation Profiles:*]{style="color: green"}
+
+Following the same approach used in electricity demand modelling, I normalise each of the 32 hourly PV power output profiles to obtain [hourly generation weights]{.underline}.
+
+$$
+w_{i,t}^{\mathrm{PV}} =
+\frac{P_{i,t}}{\sum_{s=1}^{8760} P_{i,s}}
+$$
+
+where
+
+- $P_{i,t}$: Power output (W) of rooftop configuration $i$ at hour $t$, retrieved from PVGIS.
+- $w_{i,t}^{\mathrm{PV}}$: Proportion of annual generation occurring at hour $t$ for configuration $i$.
+
+```{r}
+#| label: normalise-pv-generation
+
+shapes <- series |>
+  group_by(pvgis_azimuth_deg, tilt_used) |>
+  mutate(share = watts / sum(watts)) |>
+  ungroup() |>
+  select(
+    timestamp, watts,
+    pvgis_azimuth_deg, tilt_used, share
+  ) |>
+  print(n = 15)
+
+```
+
+By construction, the hourly generation weights of each configuration sum to one over the year.
+
+$$
+\sum_{t=1}^{8760} w_{i,t}^{\mathrm{PV}} = 1
+$$
+
+![](images/sowhat.png){width="900"}
+
+
+[*[2f] Constructing the Hourly PV Supply:*]{style="color: green"}
+
+Having established the hourly generation weights in Section [2e], I now incorporate the available rooftop capacity and annual electricity yield of each configuration.
+
+Since each PVGIS simulation represents a 1 kWp reference system, the annual specific yield (kWh/kWp) of each configuration is obtained by aggregating its hourly power output over the year.
+
+```{r}
+#| label: pv-specific-yield
+
+yield_per_kwp <- series |>
+  group_by(pvgis_azimuth_deg, tilt_used) |>
+  summarise(
+    kwh_per_kwp = sum(watts) / 1000,
+    .groups = "drop"
+  ) 
+```
+
+Multiplying the annual specific yield by the corresponding rooftop capacity gives the annual electricity generation potential of each configuration. I then distribute this generation across 8,760 hours using the normalised weights calculated in Section [2e].
+
+Aggregating all 32 configurations gives the [neighbourhood-level hourly PV generation potential]{.underline}.
+
+$$
+G_t^{\mathrm{PV}} =
+\sum_{i=1}^{32}
+C_i \times Y_i \times w_{i,t}^{\mathrm{PV}}
+$$
+
+where
+
+- $C_i$: Potential PV capacity of configuration $i$ (kWp), obtained from `pv_bins_for_pvgis.csv`.
+- $Y_i$: Annual specific yield of configuration $i$ (kWh/kWp), calculated above.
+- $w_{i,t}^{\mathrm{PV}}$: Hourly generation weight calculated in Section [2e].
+- $G_t^{\mathrm{PV}}$: Total neighbourhood PV generation during hour $t$ (kWh).
+
+```{r}
+#| label: construct-hourly-pv-supply
+
+elec.pv_potential_kwh <- bins |>
+  left_join(
+    yield_per_kwp,
+    by = c("pvgis_azimuth_deg", "tilt_used")
+  ) |>
+  mutate(
+    annual_kwh = capacity_kWp * kwh_per_kwp
+  ) |>
+  select(
+    pvgis_azimuth_deg, tilt_used,
+    capacity_kWp, kwh_per_kwp, annual_kwh
+  ) |>
+  left_join(
+    shapes,
+    by = c("pvgis_azimuth_deg", "tilt_used"),
+    relationship = "many-to-many"
+  ) |>
+  mutate(
+    kwh = annual_kwh * share
+  ) |>
+  group_by(timestamp) |>
+  summarise(
+    elec.pv_potential_kwh = sum(kwh),
+    .groups = "drop"
+  ) |>
+  arrange(timestamp)
+
+elec.pv_potential_kwh |> print(n = 14)
+```
+
+The resulting dataset contains 8,760 hourly electricity generation estimates under full rooftop PV development (14,622.8 kWp).
+
+
+
+
+[*[2g] Annual Electricity Generation under Full PV Build-Out:*]{style="color: green"}
+
+Assuming 1,012 equivalent full-load hours, the annual electricity generation potential under full rooftop PV development is estimated as
+
+$$
+E_{\mathrm{PV}}^{\mathrm{potential}}
+= 14,622.8\ \mathrm{kWp} \times 1,012\ \mathrm{h} \approx \boxed{14,798\ \mathrm{MWh/a}}
+$$
+
+Similarly, the annual electricity generation from existing PV installations is estimated as
+
+$$
+E_{\mathrm{PV}}^{\mathrm{existing}}
+= 749\ \mathrm{kWp} \times 1,012\ \mathrm{h} \approx \boxed{758\ \mathrm{MWh/a}}
+$$
+
+| D/S | Annual electricity (MWh/a) |
+|:---|---:|
+| Electricity demand | 7,238 |
+| **Full PV potential supply** | [**14,798**]{style="color: red"} |
+
+Under full rooftop PV development, Lichterfelde-Ost could generate [more than twice its current annual electricity demand]{.underline}, assuming 1,012 equivalent full-load hours.
+
+
+![](images/fullbuildout.png){width="600"}
+
+Under full rooftop PV development, Lichterfelde-Ost could generate [more than twice its current annual electricity demand]{.underline}, assuming 1,012 equivalent full-load hours.
+
+However, the proposed electrification of heating ([waste water, geothermal probe heat pump, etc.]{style="color: blue"}) would introduce an additional electricity demand of approximately **6,680 MWh/a** through the operation of heat pumps, including those connected to the proposed cold district heating networks. The underlying heating assessment is presented in the [Appendix].
+
+| D/S | Annual electricity (MWh/a) |
+|:---|---:|
+| Current electricity demand | 7,238 |
+| Additional electricity demand (for heating) | 6,680 |
+| **Total future electricity demand** | [**13,918**]{style="color: blue"} |
+| **Full rooftop PV potential supply** | [**14,798**]{style="color: red"} |
+
+Once heating is electrified, annual PV potential supply and electricity demand become much closer. 
+The central question, however, remains: **Can locally generated electricity meet demand in a hourly basis?**
+
+```{r}
+#| label: fig-annual-demand-supply
+#| fig-width: 10
+#| fig-height: 5
+
+library(ggplot2)
+
+# Daily electricity demand
+daily_demand <- hourly_electricity |>
+  mutate(date = as_date(timestamp)) |>
+  group_by(date) |>
+  summarise(
+    demand_mwh = sum(total_electricity_kwh) / 1000,
+    .groups = "drop"
+  )
+
+# Daily PV electricity supply
+daily_supply <- elec.pv_potential_kwh |>
+  mutate(date = as_date(timestamp)) |>
+  group_by(date) |>
+  summarise(
+    supply_mwh = sum(elec.pv_potential_kwh) / 1000,
+    .groups = "drop"
+  )
+
+# Combine demand and supply
+daily_balance <- daily_demand |>
+  left_join(daily_supply, by = "date")
+
+# Daily demand and supply ranges (MWh)
+daily_balance |>
+  summarise(
+    demand_min = min(demand_mwh),
+    demand_max = max(demand_mwh),
+    supply_min = min(supply_mwh),
+    supply_max = max(supply_mwh)
+  )
+
+
+
+
+
+
+# Visualisation
+ggplot(daily_balance, aes(x = date)) +
+  geom_line(
+    aes(y = supply_mwh, colour = "PV supply"),
+    linewidth = 0.4
+  ) +
+  geom_line(
+    aes(y = demand_mwh, colour = "Electricity demand"),
+    linewidth = 0.7
+  ) +
+  scale_colour_manual(
+  values = c(
+    "Electricity demand" = "black",
+    "PV supply" = "red"
+  ),
+  labels = c(
+    "Electricity demand" = sprintf(
+      "Demand (%.1f–%.1f MWh/day)",
+      min(daily_balance$demand_mwh),
+      max(daily_balance$demand_mwh)
+    ),
+    "PV supply" = sprintf(
+      "PV supply (%.1f–%.1f MWh/day)",
+      min(daily_balance$supply_mwh),
+      max(daily_balance$supply_mwh))
+    )
+  ) +
+  scale_x_date(
+    date_breaks = "1 month",
+    date_labels = "%b"
+  ) +
+  labs(
+    title = "Annual Electricity Demand and Supply Profiles",
+    subtitle = "Lichterfelde-Ost · Full rooftop PV development · 2023",
+    x = NULL,
+    y = "Daily electricity (MWh)",
+    colour = NULL
+  ) +
+  theme_classic(base_size = 12) +
+  theme(
+    legend.position = "top"
+  )
+```
+
+
+The profile difference is substantial. There are three reasons:
+
+ - Demand is relatively stable. Your standard load profiles represent aggregated consumption patterns, smoothing individual fluctuations.
+ - PV generation is weather-dependent. PVGIS incorporates actual 2023 solar radiation conditions.
+ - Heating demand is excluded. Incorporating the additional 6,680 MWh of heat-pump electricity consumption would likely increase winter demand considerably.
+
+
+
+
+
+
+
+
+
+## > Phase 3 — Hourly Supply-Demand Matching
+*Task:* Integrate hourly demand and supply to quantify electricity surpluses, deficits, self-sufficiency and seasonal grid dependency.
+
+
+Although the annual PV generation potential exceeds current electricity demand, the comparison of daily profiles reveals a substantial temporal mismatch between electricity production and consumption. However, even daily aggregation can conceal electricity deficits occurring at night and surpluses occurring during daylight hours. To investigate the neighbourhood's [actual potential for electricity self-sufficiency]{.underline}, I therefore compare electricity demand and PV generation across all 8,760 hours of 2023.
+
+
+
+[*[3a] Combining Hourly Electricity Demand and Supply:*]{style="color: green"}
+
+I merge the hourly electricity demand developed in Phase 1 with the hourly PV generation potential developed in Phase 2, using their common UTC timestamps.
+
+```{r}
+#| label: hourly-demand-supply-matching
+
+matching <- hourly_electricity |>
+  left_join(
+    elec.pv_potential_kwh,
+    by = "timestamp"
+  ) |>
+  select(
+    timestamp,
+    total_electricity_kwh,
+    elec.pv_potential_kwh
+  )
+
+matching |> print(n = 14)
+```
+
+The resulting dataset provides the basis for calculating hourly electricity surpluses, deficits and direct consumption of locally generated electricity.
+
+
+
+[*[3b] Calculating Hourly Electricity Surplus and Deficit:*]{style="color: green"}
+
+For each hour $t$, I calculate the difference between local PV generation ($G_t$) and electricity demand ($D_t$).
+
+When generation exceeds demand, the remaining electricity constitutes a [surplus]{.underline}, potentially available for export to the grid.
+
+$$
+\mathrm{Surplus}_t = \max(0, G_t-D_t)
+$$
+
+Conversely, when demand exceeds generation, the resulting [deficit]{.underline} must be supplied by the grid in the absence of storage or alternative generation sources.
+
+$$
+\mathrm{Deficit}_t = \max(0, D_t-G_t)
+$$
+
+The amount of locally generated electricity consumed directly within the neighbourhood is given by
+
+$$
+\mathrm{SelfConsumption}_t = \min(D_t,G_t)
+$$
+
+```{r}
+#| label: hourly-surplus-deficit
+
+matching <- matching |>
+  mutate(
+    surplus_kwh = pmax(
+      0, elec.pv_potential_kwh - total_electricity_kwh
+    ),
+    deficit_kwh = pmax(
+      0, total_electricity_kwh - elec.pv_potential_kwh
+    )
+  )
+
+matching |>
+  rename(
+    demand_kwh = total_electricity_kwh,
+    supply_kwh = elec.pv_potential_kwh
+  ) |> print(n = 14, width = Inf)
+```
+
+
+
+[*[3e] Addressing Electricity Surpluses and Deficits:*]{style="color: green"}
+
+The hourly matching results highlight a fundamental challenge in achieving electricity self-sufficiency. Despite the substantial rooftop PV potential, Lichterfelde-Ost experiences both electricity surpluses and deficits throughout the year. This raises an important question: **How can these imbalances be managed?**
+
+**Electricity surpluses?**
+
+Excess electricity could be utilised through several complementary strategies.
+
+- **Energy storage:** Shifting surplus electricity to periods of insufficient generation.
+- **Grid exports:** Monetising surplus electricity through participation in electricity markets.
+- **Demand-side flexibility:** Increasing local consumption during periods of abundant solar generation through EV charging, summer cooling, water heating and seasonal thermal storage.
+
+**Electricity deficits?**
+
+Reducing dependence on external electricity supply requires further consideration of both demand-side and supply-side measures.
+
+- **Demand reduction:** Improving energy efficiency and optimising heat pump operation.
+- **Additional renewable generation:** Exploring PV installations beyond residential rooftops, particularly at Lichterfelde Stadium and Lankwitz S-Bahn station.
+- **External electricity procurement:** Purchasing electricity from the grid when local generation is insufficient.
+
+
+While these strategies offer different pathways towards greater energy independence, their implementation ultimately depends on their [economic feasibility]{.underline}. The following phase therefore investigates the economic value of locally generated electricity, focusing on the financial benefits of self-consumption and the market value of surplus electricity.
+
+**From neighbourhood-level energy modelling to project-level investment analysis**
+
+A comprehensive economic assessment of the proposed strategies would require detailed information on technology-specific investment costs, grid infrastructure, financing arrangements, regulatory constraints and future electricity prices. Given the scope of this internship, evaluating all these alternatives remains beyond the present study.
+
+Instead, I narrow the analysis to one specific investment opportunity identified during the project: [the development of a solar PV park at Lichterfelde Stadium]{.underline}.
+
+
+![](images/stadium.png){width="800"}
+
+The stadium provides a potential opportunity to expand local renewable generation beyond the existing rooftop portfolio. Its development, however, raises a fundamental investment question.
+
+**Under what technical, market and financial conditions would the proposed PV park become economically viable?**
+
+To address this question, the following phase shifts the focus from neighbourhood-level energy modelling to project-level economic analysis, examining the proposed PV park's generation potential, market value, revenue streams and investment feasibility.
+
+
+
+
+
+
+
+
+
+## > Phase 4 — Economics of Lichterfelde Stadium PV 
+*Task:* Investigate the market value of solar electricity and evaluate merchant exposure, PPA structures, revenue uncertainty and project financing through a hypothetical stadium PV investment case.
+
+As a potential location for additional renewable electricity generation, Lichterfelde Stadium was identified during the neighbourhood energy assessment. Building on the neighbourhood-level energy assessment, I investigate the investment potential of developing a solar PV park at Stadion Lichterfelde.
+
+Assuming commercial operation from 1 January 2028 and the sale of electricity to the market, I address two central investment questions.
+
+::: {.callout-important title="Research Questions"}
+
+**Q1. Revenue strategy**
+
+Should the electricity generated be sold through [merchant sales]{.underline} or under a [10-year Power Purchase Agreement (PPA)]{.underline}?
+
+**Q2. Investment timing**
+
+Should the investor [invest now or wait]{.underline} for more favourable market conditions?
+
+:::
+
+
+
+
+
+[*[4a] Site Assessment and PV System Sizing:*]{style="color: green"}
+
+Based on the measured stadium area of approximately 28,000 m² (2.8 hectares), I estimate the potential installed capacity by accounting for individual PV module dimensions, row spacing, access roads and equipment requirements.
+
+![](images/calculation.png){width="800"}
+
+
+| Parameter | Specification |
+|:---|---:|
+| Total site area | 28,000 m² |
+| Individual module area | 2.0 m² |
+| Net PV module area | 15,000 m² |
+| Site coverage | 53.6% |
+| Individual module capacity | 400 Wp |
+| Equivalent full-load hours | 1,050 h/a |
+
+The estimated number of PV modules is
+
+$$
+N_{\mathrm{PV}} =
+\frac{15,000}{2.0}
+= 7,500
+$$
+
+The resulting installed capacity is
+
+$$
+C_{\mathrm{PV}} =
+7,500 \times 400\ \mathrm{Wp}
+= \boxed{3\ \mathrm{MWp}}
+$$
+
+Assuming 1,050 equivalent full-load hours, the expected annual electricity generation is
+
+$$
+E_{\mathrm{PV}}^{\mathrm{annual}}
+= 3\ \mathrm{MWp} \times 1,050\ \mathrm{h}
+= \boxed{3,150\ \mathrm{MWh/a}}
+$$
+Assuming an installation cost of €1,000/kWp, including foundations, mounting structures, equipment and labour, the total [capital expenditure (CAPEX)]{.underline} is estimated as
+
+$$
+\mathrm{CAPEX}
+= 7{,}500 \times 0.4\ \text{kWp}
+\times 1{,}000\ \text{€/kWp} = \boxed{3{,}000{,}000\ \text{€}}
+$$
+
+
+
+
+
+
+[*[4b] Investment Assumptions:*]{style="color: green"}
+
+Having established the installed capacity, expected annual generation and initial capital expenditure, I introduce the remaining economic parameters required for the investment analysis.
+
+| Project parameter | Value |
+|:---|---:|
+| Installed capacity | 3 MWp |
+| Expected annual generation | 3,150 MWh |
+| Initial investment (CAPEX) | €3,000,000 |
+| Annual fixed operation and maintenance (O&M) | €60,000 |
+| Project lifetime | 25 years |
+| Commercial operation date (COD) | 1 January 2028 |
+| Risk-free rate ($r_f$) | 4% |
+| Project value volatility ($\sigma$) | 15% |
+| [Expected annual CAPEX decline]{style="color:red"} | [4%]{style="color:red"} |
+
+An important consideration in renewable energy investment is the [timing of capital expenditure (CAPEX)]{.underline}. Technological improvements and increasing market competition may reduce future installation costs. Assuming an **annual CAPEX decline of 4%**, deferring the investment by one year would reduce the initial investment requirement to
+
+$$
+\begin{aligned}
+\mathrm{CAPEX}_{2029}
+&= \mathrm{CAPEX}_{2028}\times(1-0.04)\\
+&= 3,000,000 \times 0.96 = \boxed{\text{€}2,880,000}
+\end{aligned}
+$$
+
+While postponing the investment could save **€120,000** in capital expenditure, it would also entail foregoing the **operating cash flows** generated during the first year. This trade-off forms the basis of the [real options analysis]{.underline} addressing the second research question.
+
+![](images/c1.png){width="600"}
+
+
+
+
+
+[*[4c] Market Assumptions:*]{style="color: green"}
+
+Having established the investment and operating costs, I now investigate the revenue that the solar park could generate by selling electricity directly into the wholesale electricity market (merchant sales).
+
+**Baseload electricity price**
+
+The baseload electricity price represents the arithmetic average of hourly wholesale electricity prices over a given year. For the first year of commercial operation (2028), I assume a baseload electricity price of **€85/MWh** based on the German calendar-year electricity forward (Cal-28) from the [European Energy Exchange (EEX)](https://www.eex.com/en/market-data/market-data-hub). 
+
+$$
+P_{\mathrm{base}} =
+\frac{1}{8760}
+\sum_{t=1}^{8760} P_t
+$$
+
+where $P_t$ represents the wholesale electricity price (EUR/MWh) at hour $t$. For the first year of commercial operation (2028), I use the German calendar-year electricity forward (Cal-28) as a proxy for the expected annual baseload electricity price, assuming €85/MWh. From 2029 onwards, I assume a long-term baseload price of **€82/MWh**.
+
+
+
+**Solar capture price**
+
+Solar electricity generation is concentrated during daylight hours, when simultaneous generation from other solar installations can depress wholesale electricity prices through the merit-order effect. This phenomenon, known as [price cannibalisation]{.underline}, reduces the market value of solar electricity as solar penetration increases.
+
+The solar capture price can be calculated using either the [generation-weighted average price]{.underline} or the [capture rate approach]{.underline}.
+
+$$
+\boxed{
+CP_{\mathrm{PV}} =
+\frac{\sum_{t=1}^{T} P_t Q_t}
+{\sum_{t=1}^{T} Q_t}
+=
+P_{\mathrm{base}} \times CR_{\mathrm{PV}}
+}
+$$
+
+where
+
+- $P_t$: Hourly wholesale electricity price (EUR/MWh).
+- $Q_t$: Hourly solar electricity generation (MWh).
+- $P_{\mathrm{base}}$: Baseload electricity price (EUR/MWh).
+- $CR_{\mathrm{PV}}$: Solar capture rate.
+
+Since realised hourly electricity prices for 2028 are unavailable, I adopt the capture rate approach.
+
+$$
+CP_{2028} = 85 \times 0.62
+= \boxed{52.70\ \text{€/MWh}}
+$$
+
+Accounting for increasing solar penetration and the resulting price cannibalisation, the projected capture prices evolve as follows.
+
+| Year | Baseload price (€/MWh) | Capture rate | Capture price (€/MWh) |
+|:---|---:|---:|---:|
+| 2028 | 85 | 62% | **52.70** |
+| 2029 | 82 | 61% | 50.02 |
+| 2030 | 82 | 60% | 49.20 |
+| 2040 onwards | 82 | 50% | 41.00 |
+
+![](images/capture.png){width="600"}
+
+
+
+
+
+
+
+[*[4d] Uncertainty in Annual Merchant Revenue:*]{style="color: green"}
+
+
+The annual revenue generated through merchant sales depends on two uncertain variables: the [solar capture price]{.underline} and the [annual electricity generation volume]{.underline}. Assuming independence between electricity price and generation volume, and given the expected annual electricity generation of 3,150 MWh established in Section [4a], the expected merchant revenue for the first year of operation is
+
+$$
+\begin{aligned}
+R_{2028}^{\mathrm{merchant}}
+&= CP_{2028} \times Q_{2028}\\
+&= 52.70 \times 3{,}150 = \boxed{166{,}005\ \text{€}}
+\end{aligned}
+$$
+
+Furthermore, I adopt the following assumptions.
+
+| Parameter | Capture price ($P$) | Generation volume ($Q$) |
+|:---|---:|---:|
+| Distribution | Lognormal | Normal |
+| Expected value | €52.70/MWh | 3,150 MWh |
+| Relative standard deviation | 20% | 5% |
+| Standard deviation | €10.54/MWh | 157.5 MWh |
+
+
+```{r}
+#| label: fig-price-volume-uncertainty
+#| fig-width: 10
+#| fig-height: 4
+
+library(ggplot2)
+library(patchwork)
+
+# Capture price parameters
+mean_P <- 52.70
+cv_P <- 0.20
+
+# Convert arithmetic moments to lognormal parameters
+sigma_log <- sqrt(log(1 + cv_P^2))
+mu_log <- log(mean_P) - sigma_log^2 / 2
+
+# Generation volume parameters
+mean_Q <- 3150
+sd_Q <- mean_Q * 0.05
+
+# Capture price distribution
+p1 <- ggplot(data.frame(x = c(15, 110)), aes(x)) +
+  stat_function(
+    fun = dlnorm,
+    args = list(meanlog = mu_log, sdlog = sigma_log),
+    geom = "area",
+    fill = "#F5D547",
+    alpha = 0.5
+  ) +
+  stat_function(
+    fun = dlnorm,
+    args = list(meanlog = mu_log, sdlog = sigma_log),
+    colour = "black",
+    linewidth = 0.8
+  ) +
+  geom_vline(
+    xintercept = mean_P,
+    colour = "red",
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Capture Price Uncertainty",
+    subtitle = "Lognormal · Mean = €52.70/MWh · CV = 20%",
+    x = "Annual capture price (€/MWh)",
+    y = "Probability density"
+  ) +
+  theme_classic(base_size = 11)
+
+# Generation volume distribution
+p2 <- ggplot(data.frame(x = c(2500, 3800)), aes(x)) +
+  stat_function(
+    fun = dnorm,
+    args = list(mean = mean_Q, sd = sd_Q),
+    geom = "area",
+    fill = "#F5D547",
+    alpha = 0.5
+  ) +
+  stat_function(
+    fun = dnorm,
+    args = list(mean = mean_Q, sd = sd_Q),
+    colour = "black",
+    linewidth = 0.8
+  ) +
+  geom_vline(
+    xintercept = mean_Q,
+    colour = "red",
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Generation Volume Uncertainty",
+    subtitle = "Normal · Mean = 3,150 MWh · CV = 5%",
+    x = "Annual generation (MWh)",
+    y = "Probability density"
+  ) +
+  theme_classic(base_size = 11)
+
+p1 + p2
+```
+
+
+The assumed relative uncertainty in the capture price is four times greater than that of generation volume, making [**price risk**]{.underline} the dominant source of merchant revenue uncertainty.
+
+
+
+[*[4e] Carbon Price Sensitivity:*]{style="color: green"}
+
+Although solar PV generation does not directly incur carbon emission costs during operation, its capture price is indirectly influenced by carbon prices through the [merit-order mechanism]{.underline}...Is it good news? An increase in carbon prices raises the marginal generation costs of fossil-fuel power plants. When these plants determine the market-clearing price, solar producers may benefit from higher wholesale electricity prices.
+
+For this sensitivity analysis, I assume the following relationship between carbon prices and solar capture prices.
+
+$$
+\Delta P_{\mathrm{CO_2}} = +30\ \text{€/tCO}_2
+\quad \Rightarrow \quad
+\Delta CP_{\mathrm{PV}} = +5\ \text{€/MWh}
+$$
+
+Holding annual generation constant at 3,150 MWh, the corresponding change in annual merchant revenue is
+
+$$
+\begin{aligned}
+\Delta R
+&= \Delta CP_{\mathrm{PV}} \times Q\\
+&= 5 \times 3{,}150 = \boxed{15{,}750\ \text{€}}
+\end{aligned}
+$$
+
+| Indicator | Base case | Higher carbon price |
+|:---|---:|---:|
+| Carbon price change (€/tCO₂) | 0 | +30 |
+| Solar capture price (€/MWh) | 52.70 | 57.70 |
+| Annual generation (MWh) | 3,150 | 3,150 |
+| Annual merchant revenue (€) | 166,005 | 166,005 + 15,750 = 181,755 |
+| Revenue change | — | **+9.49%** |
+
+This sensitivity represents an assumed market response. The actual impact depends on the marginal generation technology and market conditions during solar production hours.
+
+
+
+
+[*[4f] Project Financing I. Cost of Capital (WACC):*]{style="color: green"}
+
+
+Having established the expected revenue and associated market risks, the next question is how to finance the €3 million investment required for the proposed solar park.
+
+![](images/fund.png){width="400"}
+
+The investment can be financed through two primary sources of capital.
+
+- **Equity ($E$):** Capital contributed by investors in exchange for ownership and expected investment returns.
+- **Debt ($D$):** Capital borrowed from financial institutions, subject to interest payments and principal repayment.
+
+$$
+\mathrm{CAPEX} = E + D = 3{,}000{,}000\ \text{EUR}
+$$
+
+
+The thing is, neither source of capital is free. Debt providers require interest payments, while equity investors expect a return that compensates them for the risk of investing in the project. Since the project is financed through a combination of debt and equity, its overall cost of capital depends on the proportion and respective cost of each financing source.
+
+This leads to the [Weighted Average Cost of Capital (WACC)]{.underline}, which represents the minimum return the project must generate to satisfy its capital providers.
+
+$$
+\mathrm{WACC} =
+\frac{E}{E+D}r_E
++
+\frac{D}{E+D}r_D(1-\tau)
+$$
+where
+
+- $E$: Equity capital.
+- $D$: Debt capital.
+- $r_E$: Cost of equity.
+- $r_D$: Cost of debt.
+- $\tau$: Corporate tax rate.
+
+
+The financing conditions depend on the predictability of future project cash flows - price risk. At this point, a long-term [Power Purchase Agreement (PPA)]{.underline} reduces exposure to wholesale electricity price fluctuations, potentially lowering the required return demanded by capital providers.
+
+Accordingly, I adopt different WACC assumptions for the two revenue strategies.
+
+| Financing parameter | Merchant sales | 10-year PPA |
+|:---|---:|---:|
+| Cost of debt | 4.5% | 4.5% |
+| Loan maturity | 18 years | 18 years |
+| Minimum DSCR | 1.30 | 1.30 |
+| **WACC** | **7.0%** | **5.5%** |
+
+These WACC assumptions serve as the respective **hurdle return rates** for the subsequent investment appraisal.
+
+![](images/wacc.png){width="600"}
+
+
+[*[4g] Project Financing II. Debt Sizing:*]{style="color: green"}
+
+While the WACC determines the minimum required return on the investment, an equally important question remains: [How much of the €3 million investment is a bank willing to finance?]{.underline}
+
+From a lender's perspective, the primary concern is whether the project can generate sufficient cash flows to meet its debt obligations, even under unfavourable market conditions.
+
+**P90 Revenue**
+
+Given the uncertainty in electricity prices and generation volumes discussed in Section [4d], I adopt a conservative revenue estimate for debt sizing. The P90 revenue represents the annual revenue level that the project is expected to meet or exceed with 90% probability.
+
+$$
+\Pr(R \geq R_{\mathrm{P90}}) = 0.90
+$$
+
+Equivalently, P90 revenue corresponds to the 10th percentile of the annual revenue distribution.
+
+**Cash Flow Available for Debt Service (CFADS)**
+
+Before repaying a loan, the solar park must first cover its operating expenses, including maintenance and day-to-day operations. The remaining cash available to pay interest and repay the loan principal is called [Cash Flow Available for Debt Service (CFADS)]{.underline}. 
+
+After deducting annual OPEX of €60,000, the remaining cash flow available for debt repayment is estimated as
+
+$$
+\mathrm{CFADS}_{\mathrm{P90}}
+=
+R_{\mathrm{P90}} - 60{,}000
+$$
+
+**Debt Service Coverage Ratio (DSCR)**
+
+Even if the project generates enough cash to repay its loan, a lender requires an additional safety margin against unexpected financial difficulties. The DSCR measures [how comfortably the project can meet its debt obligations]{.underline}.
+
+To maintain a safety margin against financial distress, I assume that the lender requires a minimum Debt Service Coverage Ratio of 1.30.
+
+$$
+\mathrm{DSCR} =
+\frac{\mathrm{CFADS}_{\mathrm{P90}}}
+{\mathrm{Annual\ Debt\ Service}}
+\geq 1.30
+$$
+
+| DSCR | Interpretation |
+|:---:|:---|
+| 0.80 | Insufficient cash to meet debt obligations |
+| 1.00 | Exactly enough cash to repay the debt, with no safety margin |
+| 1.30 | €1.30 available for every €1 of debt service |
+| 2.00 | Twice the cash required to meet debt obligations |
+
+Consequently, for every €130,000 of available cash flow (CFADS), the bank would allow a maximum annual debt service (principal + interest) of €100,000 (A), leaving a €30,000 safety margin (cushion).
+
+$$
+A_{\max} =
+\frac{\mathrm{CFADS}_{\mathrm{P90}}}{1.30}
+$$
+
+
+![](images/p90.png){width="600"}
+
+
+**Maximum Loan Sizing**
+
+Assuming an 18-year loan with a **fixed annual interest rate of 4.5%** and equal annual repayments, the maximum loan amount is calculated as the present value of the annual debt service payments.
+
+$$
+\begin{aligned}
+D_{\max}
+&= \sum_{t=1}^{18}
+\frac{A_{\max}}{(1+0.045)^t} = A_{\max}
+\times \frac{1-(1.045)^{-18}}{0.045}\\[6pt]
+&\approx A_{\max} \times 12.16
+\end{aligned}
+$$
+
+Under this simplified first-year P90 debt-sizing approach, the remaining investment must be financed through equity.
+
+$$
+E = 3{,}000{,}000 - D_{\max}
+$$
+
+This establishes the connection between [revenue uncertainty and borrowing capacity]{.underline}. A more predictable revenue stream can improve the P90 cash flow and potentially increase the amount of debt available to finance the project.
+
+![](images/loan.png){width="500"}
+
+
+
+[*[4h] Power Purchase Agreement (PPA): Contract Structure and Revenue:*]{style="color: green"}
+
+Having examined how revenue uncertainty influences borrowing capacity, I now investigate an alternative to merchant sales that could improve the predictability of future cash flows.
+
+Under a [Power Purchase Agreement (PPA)]{.underline}, the electricity producer agrees to sell electricity to a buyer at a predetermined price over a specified period.
+
+For the Lichterfelde Stadium solar park, I consider the following illustrative PPA offer.
+
+| Contract parameter | Specification |
+|:---|---:|
+| PPA type | Pay-as-produced |
+| Strike price ($K$) | €48/MWh |
+| Contract duration | 10 years |
+| Delivery period | 2028–2037 |
+| Expected annual generation | 3,150 MWh |
+| Output subject to negative prices | 8% |
+
+**Negative-price clause**
+
+Under this contract, electricity generated during hours when the wholesale electricity price falls below zero receives no payment.
+
+Assuming that 8% of annual generation occurs during negative-price hours, the eligible generation volume is
+
+$$
+Q_{\mathrm{eligible}}
+= 3{,}150 \times (1-0.08)
+= 2{,}898\ \text{MWh}
+$$
+
+| Generation volume | MWh/year | Payment |
+|:---|---:|---:|
+| Eligible generation (92%) | 2,898 | €48/MWh |
+| Unpaid generation (8%) | 252 | €0/MWh |
+| **Total generation** | **3,150** | |
+
+![](images/ppa.png){width="800"}
+
+**Effective PPA price**
+
+Although the contractual strike price is €48/MWh, the negative-price clause reduces the average revenue earned per MWh of total electricity generated.
+
+$$
+P_{\mathrm{PPA}}^{\mathrm{effective}}
+= 48 \times 0.92
+= \boxed{44.16\ \text{€/MWh}}
+$$
+
+**Expected annual PPA revenue**
+
+$$
+\begin{aligned}
+R_{\mathrm{PPA}}
+&= K \times Q_{\mathrm{eligible}}\\
+&= 48 \times 2{,}898 = \boxed{139{,}104\ \text{€}}
+\end{aligned}
+$$
+
+**Project timeline**
+
+Since the solar park has an operational lifetime of 25 years, the proposed PPA covers only the first 10 years. For the remaining 15 years, I assume that electricity is sold through the wholesale market.
+
+| Period | Duration | Revenue strategy |
+|:---|---:|:---|
+| 2028–2037 | 10 years | Pay-as-produced PPA |
+| 2038–2052 | 15 years | Merchant sales |
+
+The PPA therefore reduces electricity price exposure during the initial operating period while retaining exposure to generation volume, negative-price events and post-contract market conditions.
+
+![](images/timeline.png){width="800"}
+
+
+
+
+
+
+
+
+[*[4i] Merchant Sales vs. PPA:*]{style="color: green"}
+
+Having established the revenue structure and financing conditions of both strategies, I now return to the first research question.
+
+::: {.callout-important title="Research Question 1"}
+
+Should the electricity generated by Lichterfelde Stadium Solar Park be sold through merchant sales or under a 10-year PPA?
+
+:::
+
+To answer this question, I evaluate both strategies from three perspectives.
+
+- **Revenue potential:** Which strategy generates higher expected revenue?
+- **Investment profitability:** Which strategy creates greater economic value over the project's lifetime?
+- **Borrowing capacity:** Which strategy allows the project to secure more debt financing?
+
+
+
+
+
+**[1] Expected Revenue Comparison**
+
+Based on the calculations in Sections [4c] and [4h], the expected revenues for the first year of commercial operation are summarised below.
+
+| Indicator (2028) | Merchant sales | PPA |
+|:---|---:|---:|
+| Annual generation (MWh) | 3,150 | 3,150 |
+| Selling price (€/MWh) | 52.70 | 44.16 |
+| Annual revenue (€) | 166,005 | 139,104 |
+| Annual OPEX (€) | 60,000 | 60,000 |
+| Operating cash flow (€) | 166,005 - 60,000 = 106,005 | 139,104 - 60,000 = 79,104 |
+| **WACC** | **7.0%** | **5.5%** |
+
+
+![](images/compare1.png){width="500"}
+
+Merchant sales generate approximately [19.3% higher expected revenue]{.underline} than the PPA in 2028. However, higher expected revenue alone does not establish whether the investment is financially viable. The project must also recover its initial investment, cover operating expenses and satisfy the required return of its capital providers. This raises the next question: **What is the minimum electricity selling price required to make the investment financially viable?**
+
+
+
+
+**[2] Investment Attractiveness — Measuring with LCOE and NPV**
+
+![](images/measure.png){width="800"}
+
+To determine whether the expected electricity selling prices are sufficient to justify the investment, I first calculate the [Levelised Cost of Electricity (LCOE)]{.underline}.
+
+The LCOE represents the minimum constant electricity selling price required to recover the initial investment and operating expenses while achieving the required return over the project's lifetime.
+
+$$
+\mathrm{LCOE} =
+\frac{\mathrm{CAPEX}\times\mathrm{CRF}+\mathrm{OPEX}_{\mathrm{annual}}}
+{Q_{\mathrm{annual}}}
+$$
+
+where
+
+- $\mathrm{CAPEX}$: Initial investment (€3,000,000).
+- $\mathrm{OPEX}_{\mathrm{annual}}$: Annual operating expenditure (€60,000).
+- $Q_{\mathrm{annual}}$: Annual electricity generation (3,150 MWh).
+- $\mathrm{CRF}$: Capital Recovery Factor.
+
+Since CAPEX is incurred upfront while electricity is generated over 25 years, the Capital Recovery Factor converts the initial investment into an equivalent annual cost, accounting for the time value of money.
+
+$$
+\mathrm{CRF} =
+\frac{r(1+r)^n}{(1+r)^n-1}
+$$
+
+where $r$ represents the WACC and $n$ represents the project lifetime (25 years).
+
+Applying the respective WACC assumptions established in Section [4f],
+
+$$
+\begin{aligned}
+\mathrm{LCOE}_{\mathrm{Merchant}}
+&= \frac{3{,}000{,}000\times0.08581+60{,}000}{3{,}150}\\
+&\approx \boxed{100.77\ \text{€/MWh}}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathrm{LCOE}_{\mathrm{PPA}}
+&= \frac{3{,}000{,}000\times0.07455+60{,}000}{3{,}150}\\
+&\approx \boxed{90.05\ \text{€/MWh}}
+\end{aligned}
+$$
+
+```{r}
+#| label: calculate-lcoe
+
+CAPEX <- 3000000
+OPEX <- 60000
+Q <- 3150
+n <- 25
+
+wacc_merchant <- 0.07
+wacc_ppa <- 0.055
+
+# Capital Recovery Factor
+CRF <- function(r, n) {
+  r * (1 + r)^n / ((1 + r)^n - 1)
+}
+
+# Levelised Cost of Electricity
+LCOE <- function(r) {
+  (CAPEX * CRF(r, n) + OPEX) / Q
+}
+
+round(LCOE(wacc_merchant), 2)
+round(LCOE(wacc_ppa), 2)
+```
+
+| Indicator | Merchant sales | PPA |
+|:---|---:|---:|
+| WACC | 7.0% | 5.5% |
+| Expected selling price in 2028 (€/MWh) | 52.70 | 44.16 |
+| LCOE (€/MWh) | 100.77 | 90.05 |
+
+![](images/compare2.png){width="500"}
+
+Yes, both the expected capture price (€52.70/MWh) and the effective PPA price (€44.16/MWh) are below LCOE!!!! Despite the lower financing costs associated with the PPA, both expected selling prices remain substantially below their respective break-even prices.
+
+However, electricity prices are expected to evolve throughout the project's lifetime. To incorporate these changing revenue streams and quantify the overall investment value in today's money, I next calculate the [Net Present Value (NPV)]{.underline}.
+
+
+While the LCOE establishes the minimum electricity selling price required to recover the investment, the NPV measures how much economic value the project creates or destroys over its lifetime.
+
+I calculate the present value of future operating cash flows and subtract the initial investment.
+
+$$
+\mathrm{NPV} =
+\sum_{t=1}^{n}
+\frac{R_t-\mathrm{OPEX}_t}{(1+r)^t}
+-\mathrm{CAPEX}
+$$
+
+where
+
+- $R_t$: Electricity sales revenue in year $t$.
+- $\mathrm{OPEX}_t$: Operating expenditure in year $t$.
+- $r$: Discount rate (WACC).
+- $n$: Project lifetime (25 years).
+
+| NPV | Investment interpretation |
+|:---:|:---|
+| NPV > 0 | Investment creates economic value |
+| NPV = 0 | Investment achieves the required return |
+| NPV < 0 | Investment fails to achieve the required return |
+
+**Projecting electricity prices (2028–2052)**
+
+Before calculating future cash flows, I construct the annual electricity selling price trajectories under both revenue strategies, following the market assumptions established in Sections [4c] and [4h].
+
+- **Merchant sales:** The solar capture rate declines by one percentage point annually until reaching a floor of 50%.
+- **PPA:** The effective selling price remains at €44.16/MWh for the first 10 years, followed by merchant sales from 2038 onwards.
+
+```{r}
+#| label: project-electricity-prices
+
+npv_data <- tibble(
+  year = 2028:2052,
+  t = 1:25
+) |>
+  mutate(
+    # Baseload electricity price
+    baseload = ifelse(year == 2028, 85, 82),
+
+    # Annual capture rate with a 50% floor
+    capture_rate = pmax(
+      0.62 - (t - 1) * 0.01,
+      0.50
+    ),
+
+    # Merchant selling price
+    merchant_price = baseload * capture_rate,
+
+    # PPA price for 10 years, followed by merchant sales
+    ppa_price = ifelse(
+      year <= 2037,
+      48 * 0.92,
+      merchant_price
+    )
+  )
+```
+
+```{r}
+#| label: fig-electricity-price-projection
+#| fig-width: 10
+#| fig-height: 4.5
+
+ggplot(npv_data, aes(x = year)) +
+  geom_line(
+    aes(y = merchant_price, colour = "Merchant"),
+    linewidth = 0.8
+  ) +
+  geom_point(
+    aes(y = merchant_price, colour = "Merchant"),
+    size = 1.5
+  ) +
+  geom_line(
+    data = filter(npv_data, year <= 2037),
+    aes(y = ppa_price, colour = "PPA"),
+    linewidth = 0.8
+  ) +
+  geom_point(
+    data = filter(npv_data, year <= 2037),
+    aes(y = ppa_price, colour = "PPA"),
+    size = 1.5
+  ) +
+  geom_vline(
+    xintercept = 2037,
+    linetype = "dashed",
+    colour = "red"
+  ) +
+  annotate(
+    "text",
+    x = 2039,
+    y = 51,
+    label = "PPA expires",
+    size = 3.5
+  ) +
+  scale_colour_manual(
+    values = c("Merchant" = "black", "PPA" = "red")
+  ) +
+  scale_x_continuous(
+    breaks = seq(2028, 2052, 2)
+  ) +
+  labs(
+    title = "Projected Electricity Selling Prices",
+    subtitle = "Merchant sales vs. 10-year PPA",
+    x = NULL,
+    y = "Electricity price (€/MWh)",
+    colour = NULL
+  ) +
+  theme_classic(base_size = 12) +
+  theme(legend.position = "top")
+```
+
+**Calculating cumulative NPV**
+
+Using the projected electricity prices, I calculate annual revenues, deduct operating expenditure and discount the resulting cash flows using the respective WACC assumptions of 7% and 5.5%.
+
+```{r}
+#| label: calculate-project-npv
+
+npv_data <- npv_data |>
+  mutate(
+    # Annual revenue
+    revenue_merchant = merchant_price * Q,
+    revenue_ppa = ppa_price * Q,
+
+    # Annual operating cash flow
+    cashflow_merchant = revenue_merchant - OPEX,
+    cashflow_ppa = revenue_ppa - OPEX,
+
+    # Discounted cash flow
+    pv_merchant = cashflow_merchant / (1 + wacc_merchant)^t,
+    pv_ppa = cashflow_ppa / (1 + wacc_ppa)^t,
+
+    # Cumulative NPV
+    npv_merchant = cumsum(pv_merchant) - CAPEX,
+    npv_ppa = cumsum(pv_ppa) - CAPEX
+  )
+```
+
+```{r}
+#| label: tbl-project-npv
+#| tbl-cap: "Projected electricity prices and cumulative NPV (2028–2052)."
+
+npv_data |>
+  transmute(
+    Year = year,
+    `Baseload (€/MWh)` = baseload,
+    `Merchant (€/MWh)` = merchant_price,
+    `PPA (€/MWh)` = ifelse(year <= 2037, ppa_price, NA),
+    `Merchant NPV (€m)` = npv_merchant / 1e6,
+    `PPA NPV (€m)` = npv_ppa / 1e6
+  ) |>
+  knitr::kable(
+    digits = c(0, 0, 2, 2, 3, 3)
+  )
+```
+
+```{r}
+#| label: fig-cumulative-npv
+#| fig-width: 10
+#| fig-height: 5
+
+ggplot(npv_data, aes(x = year)) +
+  geom_line(
+    aes(y = npv_merchant / 1e6, colour = "Merchant (7%)"),
+    linewidth = 0.8
+  ) +
+  geom_point(
+    aes(y = npv_merchant / 1e6, colour = "Merchant (7%)"),
+    size = 1.5
+  ) +
+  geom_line(
+    aes(y = npv_ppa / 1e6, colour = "PPA (5.5%)"),
+    linewidth = 0.8
+  ) +
+  geom_point(
+    aes(y = npv_ppa / 1e6, colour = "PPA (5.5%)"),
+    size = 1.5
+  ) +
+  scale_colour_manual(
+    values = c(
+      "Merchant (7%)" = "black",
+      "PPA (5.5%)" = "red"
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq(2028, 2052, 2)
+  ) +
+  labs(
+    title = "Cumulative Net Present Value",
+    subtitle = "Lichterfelde Stadium Solar Park · 2028–2052",
+    x = NULL,
+    y = "Cumulative NPV (€ million)",
+    colour = NULL
+  ) +
+  theme_classic(base_size = 12) +
+  theme(legend.position = "top")
+```
+
+| Investment indicator | Merchant sales | PPA |
+|:---|---:|---:|
+| Initial investment | €3,000,000 | €3,000,000 |
+| WACC | 7.0% | 5.5% |
+| Expected revenue (2028) | €166,005 | €139,104 |
+| LCOE (€/MWh) | 100.77 | 90.05 |
+| **NPV (25 years)** | [**−€2.039 million**]{style="color: red"} | [**−€1.993 million**]{style="color: red"} |
+
+Interestingly, although merchant sales generate higher expected revenue in the initial years, the lower discount rate associated with the PPA increases the present value of future cash flows, resulting in a marginally higher NPV.
+
+::: {.callout-important title="Investment profitability"}
+
+Under the current assumptions, neither revenue strategy makes Lichterfelde Stadium financially viable as a standalone solar PV investment.
+
+:::
+
+Nevertheless, investment profitability is only one dimension of the financing decision. From a lender's perspective, the predictability of future cash flows is equally important.
+
+If so...
+
+**Would a bank be willing to lend more against the PPA despite its lower expected revenue?**
+
+
+
+
+
+**[3] Borrowing Capacity Comparison**
+
+Although merchant sales generate higher expected revenue, they also expose the project to greater electricity price uncertainty. From a lender's perspective, the ability to service debt under unfavourable market conditions is particularly important.
+
+To investigate how revenue uncertainty affects borrowing capacity, I apply the P90 debt-sizing methodology established in Section [4g].
+
+**Revenue volatility**
+
+Under merchant sales, annual revenue is exposed to both electricity price and generation volume uncertainty. Under the PPA, the contractual selling price is fixed, leaving generation volume as the only source of uncertainty in this simplified model, assuming a constant negative-price exclusion rate.
+
+| Risk parameter | Merchant sales | PPA |
+|:---|---:|---:|
+| Price uncertainty ($\sigma_P$) | 20% | 0% |
+| Generation uncertainty ($\sigma_Q$) | 5% | 5% |
+
+Assuming independence between price and generation volume, I approximate annual revenue volatility as
+
+$$
+\sigma_R \approx \sqrt{\sigma_P^2+\sigma_Q^2}
+$$
+
+Accordingly,
+
+$$
+\begin{aligned}
+\sigma_{\mathrm{Merchant}}
+&\approx \sqrt{0.20^2+0.05^2}
+= 20.62\%\\[6pt]
+\sigma_{\mathrm{PPA}}
+&\approx \sqrt{0^2+0.05^2}
+= 5.00\%
+\end{aligned}
+$$
+
+**P90 revenue estimation**
+
+Using a lognormal approximation for annual revenue, the revenue level that the project is expected to meet or exceed with 90% probability is calculated as
+
+$$
+R_{\mathrm{P90}} =
+\mathbb{E}[R]\times
+\exp\left(
+-\frac{\sigma_R^2}{2}
+-1.2816\sigma_R
+\right)
+$$
+
+where $-1.2816$ represents the 10th percentile of the standard normal distribution.
+
+```{r}
+#| label: calculate-p90-revenue
+
+# Expected annual revenue
+R_merchant <- 166005
+R_ppa <- 139104
+
+# Approximate revenue volatility
+sigma_merchant <- sqrt(0.20^2 + 0.05^2)
+sigma_ppa <- sqrt(0^2 + 0.05^2)
+
+# P90 revenue
+P90 <- function(R, sigma) {
+  R * exp(-sigma^2 / 2 - 1.2816 * sigma)
+}
+
+p90_merchant <- P90(R_merchant, sigma_merchant)
+p90_ppa <- P90(R_ppa, sigma_ppa)
+
+round(p90_merchant)
+round(p90_ppa)
+```
+
+| Revenue indicator | Merchant sales | PPA |
+|:---|---:|---:|
+| Expected revenue (€) | 166,005 | 139,104 |
+| Revenue volatility | 20.62% | 5.00% |
+| **P90 revenue (€)** | **124,781** | **130,307** |
+
+Interestingly, despite generating lower expected revenue, the PPA produces a [higher P90 revenue]{.underline} due to its substantially lower revenue volatility.
+
+**Maximum debt capacity**
+
+Applying the annual operating expenditure, minimum DSCR and loan repayment conditions established in Section [4g],
+
+$$
+\mathrm{CFADS}_{\mathrm{P90}}
+= R_{\mathrm{P90}}-60{,}000
+$$
+
+$$
+A_{\max} =
+\frac{\mathrm{CFADS}_{\mathrm{P90}}}{1.30}
+$$
+
+$$
+D_{\max}
+= A_{\max}\times
+\frac{1-(1.045)^{-18}}{0.045}
+$$
+
+```{r}
+#| label: calculate-debt-capacity
+
+# Financing parameters
+DSCR <- 1.30
+interest_rate <- 0.045
+loan_tenor <- 18
+
+# Present value annuity factor
+annuity_factor <- (
+  1 - (1 + interest_rate)^(-loan_tenor)
+) / interest_rate
+
+# Debt capacity comparison
+debt_data <- tibble(
+  strategy = c("Merchant", "PPA"),
+  expected_revenue = c(R_merchant, R_ppa),
+  p90_revenue = c(p90_merchant, p90_ppa)
+) |>
+  mutate(
+    CFADS = p90_revenue - OPEX,
+    annual_debt_service = CFADS / DSCR,
+    debt_capacity = annual_debt_service * annuity_factor
+  )
+```
+
+| Financial indicator (€) | Merchant sales | PPA |
+|:---|---:|---:|
+| Expected revenue | 166,005 | 139,104 |
+| P90 revenue | 124,781 | 130,307 |
+| Annual OPEX | 60,000 | 60,000 |
+| CFADS at P90 | 64,781 | 70,307 |
+| Maximum annual debt service | 49,831 | 54,082 |
+| **Maximum debt capacity** | **605,950** | **657,639** |
+
+```{r}
+#| label: fig-debt-capacity
+#| fig-width: 7
+#| fig-height: 4.5
+
+ggplot(
+  debt_data,
+  aes(x = strategy, y = debt_capacity, fill = strategy)
+) +
+  geom_col(width = 0.55) +
+  geom_text(
+    aes(label = scales::dollar(
+      debt_capacity,
+      prefix = "€",
+      accuracy = 1
+    )),
+    vjust = -0.5,
+    size = 4.5
+  ) +
+  scale_fill_manual(
+    values = c("Merchant" = "black", "PPA" = "#F5D547")
+  ) +
+  scale_y_continuous(
+    labels = scales::comma,
+    limits = c(0, 750000)
+  ) +
+  labs(
+    title = "Maximum Debt Capacity",
+    subtitle = "18-year loan · 4.5% interest rate · Minimum DSCR 1.30",
+    x = NULL,
+    y = "Debt capacity (€)"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(legend.position = "none")
+```
+
+The additional borrowing capacity secured through the PPA is
+
+$$
+\Delta D
+= 657{,}639-605{,}950 = \boxed{51{,}689\ \text{€}}
+$$
+
+Under the first-year P90 debt-sizing approach, the PPA supports approximately [8.5% more debt financing]{.underline} than merchant sales, despite generating 19.3% lower expected revenue in 2028. 
+
+
+
+
+
+
+
+
+
+## > Phase 5 — Investment Decisions under Uncertainty
+*Task:* Extend conventional discounted cash-flow analysis using real-option theory to investigate optimal investment timing under uncertainty.
+
+[*[5a] Invest Now or Wait?*]{style="color: green"}
+
+
+The preceding investment appraisal demonstrates that neither merchant sales nor the proposed PPA generates a positive NPV under the current market assumptions.
+
+However, electricity prices, installation costs and market conditions may change over time. An investor who postpones the investment retains the opportunity to benefit from favourable developments while avoiding an irreversible capital commitment today.
+
+This brings us to the second research question.
+
+::: {.callout-important title="Research Question 2"}
+
+Should the investor commit €3 million to the solar park immediately or wait for more favourable investment conditions?
+
+:::
+
+To address this question, I apply the [Dixit–Pindyck real options framework]{.underline}, which incorporates three fundamental characteristics of investment decisions.
+
+- **Irreversibility:** Once the solar park is constructed, a substantial proportion of the investment expenditure cannot be recovered.
+- **Uncertainty:** Future electricity prices and project cash flows remain uncertain.
+- **Flexibility:** The investor has the right, but not the obligation, to undertake the investment.
+
+**What if we invest now?**
+
+I first establish the current project value ($V_0$), representing the present value of future operating cash flows [before deducting CAPEX]{.underline}.
+
+$$
+V_0 =
+\sum_{t=1}^{T}
+\frac{Revenue_t-\mathrm{OPEX}_t}
+{(1+\mathrm{WACC})^t}
+$$
+
+For the real options analysis, I adopt a simplified merchant scenario in which the 2028 capture price and annual generation remain constant over the project's lifetime.
+
+| Parameter | Value |
+|:---|---:|
+| Annual electricity generation | 3,150 MWh |
+| Solar capture price | €52.70/MWh |
+| Annual revenue | €166,005 |
+| Annual OPEX | €60,000 |
+| Net annual operating cash flow | €106,005 |
+| WACC | 7% |
+| Project lifetime | 25 years |
+| CAPEX | €3,000,000 |
+
+Since annual operating cash flows are assumed to remain constant, the project value can be calculated using the present value of an annuity.
+
+$$
+V_0
+= 106{,}005 \times
+\frac{1-(1.07)^{-25}}{0.07} \approx \boxed{1.235\ \text{million €}}
+$$
+
+The NPV of investing immediately is therefore
+
+$$
+\mathrm{NPV}_0
+= V_0-\mathrm{CAPEX} = 1.235-3.000 \approx \boxed{-1.765\ \text{million €}}
+$$
+
+```{r}
+#| label: immediate-investment-value
+
+# Annual operating cash flow
+annual_cf <- 3150 * 52.70 - 60000
+
+# Present value of future operating cash flows
+V0 <- annual_cf *
+  (1 - (1 + wacc_merchant)^(-n)) / wacc_merchant
+
+# Net present value of immediate investment
+NPV0 <- V0 - CAPEX
+
+round(V0, 2)
+round(NPV0, 2)
+```
+
+The negative NPV suggests that the investor should [refrain from investing immediately]{style="color: red"}.
+
+Nevertheless, the opportunity to invest in the future remains valuable. Much like a financial call option, the investor can exercise the investment opportunity when the underlying project value becomes sufficiently attractive.
+
+The question is therefore twofold.
+
+- How much is the [option to wait]{.underline} worth?
+- At what [project value]{.underline} does it become optimal to invest?
+
+
+
+
+
+
+
+[*[5b] Modelling Project Value Dynamics — Geometric Brownian Motion:*]{style="color: green"}
+
+Having established the current project value of €1.235 million, I now investigate how this value may evolve over time under uncertainty. Since the project value depends on future operating cash flows, changes in electricity prices, generation volumes and operating conditions can cause its value to fluctuate.
+
+Following the Dixit–Pindyck framework, I model the evolution of the project value ($V_t$) using [Geometric Brownian Motion (GBM)]{.underline}.
+
+Under the risk-neutral probability measure $\mathbb{Q}$, the stochastic differential equation consists of two components.
+
+$$
+dV_t =
+\underbrace{(r-\delta)V_t\,dt}_{\text{Drift}}
++
+\underbrace{\sigma V_t\,dW_t^{\mathbb{Q}}}_{\text{Volatility}}
+$$
+where
+
+| Parameter | Interpretation |
+|:---|:---|
+| $V_t$ | Project value before CAPEX at time $t$ |
+| $r$ | Risk-free interest rate (4%) |
+| $\delta$ | Operating cash-flow yield rate forgone by waiting |
+| $\sigma$ | Annual project value volatility (15%) |
+| $W_t^{\mathbb{Q}}$ | a standard Brownian motion term under $\mathbb{Q}$ |
+| $dt$ | Infinitesimal time interval |
+
+- **Drift:** The expected change in project value under the risk-neutral measure, accounting for the operating cash flows forgone by postponing investment.
+- **Volatility:** The random fluctuations in project value arising from uncertainty in future economic conditions.
+
+An important consideration is the role of **operating cashflow yield rate** $\delta$. By delaying investment, the investor preserves the flexibility to invest later but sacrifices the operating cash flows that could have been earned during the waiting period. This represents the [opportunity cost of waiting]{.underline}, analogous to the dividend yield forgone by the holder of a financial call option.
+
+
+
+
+
+[*[5c] Valuing the Option to Wait — Itô's Lemma:*]{style="color: green"}
+
+Having modelled the stochastic evolution of the underlying project value ($V_t$), I now introduce $F(V_t)$, representing the [value of the **option** to defer investment]{.underline}. Since the option value depends on the underlying project value, any change in $V_t$ will also affect $F(V_t)$. To determine how the option value evolves over time, I apply [Itô's Lemma]{.underline}, which gives us stochastic differential, describing how the [value of the option to wait]{.underline} evolves in response to fluctuations in the underlying project value.
+
+
+If we start with Itô process,
+
+$$
+dV_t = \mu(t,V_t)\,dt
++ \sigma(t,V_t)\,dW_t^{\mathbb{Q}}
+$$
+
+then Itô's Lemma gives
+
+$$
+\begin{aligned}
+dF(t,V_t) &=
+\frac{\partial F}{\partial t}dt
++
+\frac{\partial F}{\partial V}dV_t
++
+\frac{1}{2}
+\frac{\partial^2 F}{\partial V^2}(dV_t)^2 \\
+&=
+\left[
+\frac{\partial F}{\partial t}
++\mu(t,V_t)\frac{\partial F}{\partial V}
++\frac{1}{2}\sigma^2(t,V_t)
+\frac{\partial^2 F}{\partial V^2}
+\right]dt +\sigma(t,V_t)
+\frac{\partial F}{\partial V}\,dW_t^{\mathbb{Q}}
+\end{aligned}
+$$
+In our case, using the Geometric Brownian Motion established in Section [5b], we can substitute like $\mu(t,V_t)=(r-\delta)V_t$ and $\sigma(t,V_t)=\sigma V_t$,
+$$
+\begin{aligned}
+dF(t,V_t)
+={}&
+\left[
+\frac{\partial F}{\partial t}
++(r-\delta)V_t\frac{\partial F}{\partial V}
++\frac{1}{2}\sigma^2V_t^2
+\frac{\partial^2 F}{\partial V^2}
+\right]dt+\sigma V_t
+\frac{\partial F}{\partial V}\,dW_t^{\mathbb{Q}}
+\end{aligned}
+$$
+However, assuming a perpetual investment opportunity with constant investment cost and time-invariant model parameters, the option value has no explicit time dependence, i.e.,
+
+$$
+\frac{\partial F}{\partial t}=0
+$$
+Consequently, $F(t,V_t)$ simplifies to $F(V_t)$, and the partial derivatives with respect to $V$ can be expressed as ordinary derivatives. Therefore, the stochastic differential of the option value for flexibility therefore simplifies to
+
+$$
+\begin{aligned}
+dF(V_t)
+={}&
+\left[
+\frac{1}{2}\sigma^2V_t^2F''(V_t)
++(r-\delta)V_tF'(V_t)
+\right]dt + \sigma V_tF'(V_t)\,dW_t^{\mathbb{Q}}
+\end{aligned}
+$$
+
+[*[5d] Deriving the Dixit–Pindyck Valuation Equation:*]{style="color: green"}
+
+Having established the stochastic dynamics of the option value, I now calculate its [expected change under the risk-neutral measure]{.underline} $\mathbb{Q}$.
+
+Since the Brownian increment has a conditional expectation of zero,
+
+$$
+\mathbb{E}^{\mathbb{Q}}
+\left[dW_t^{\mathbb{Q}}\mid\mathcal{F}_t\right]=0
+$$
+
+taking the conditional expectation of the stochastic differential derived in Section [5c] eliminates the diffusion term, leaving only the drift component.
+
+$$
+\boxed{
+\mathbb{E}^{\mathbb{Q}}
+\left[dF(V_t)\mid\mathcal{F}_t\right]
+=
+\left[
+\frac{1}{2}\sigma^2V_t^2F''(V_t)
++(r-\delta)V_tF'(V_t)
+\right]dt
+}
+$$
+
+where $\mathcal{F}_t$ represents all information available at time $t$.
+
+
+**Applying the No-Arbitrage Principle and Cauchy–Euler Solution**
+
+Under the risk-neutral measure $\mathbb{Q}$, the expected rate of return on the investment option must equal the risk-free interest rate while waiting remains optimal. Since the option to defer investment generates no intermediate cash flows, its entire expected return comes from the appreciation of its value.
+
+$$
+\begin{aligned}
+& \frac{
+\mathbb{E}^{\mathbb{Q}}
+\left[dF(V_t)\mid\mathcal{F}_t\right]
+}{F(V_t)}
+= r\,dt \\
+& \boxed{
+\mathbb{E}^{\mathbb{Q}}
+\left[dF(V_t)\mid\mathcal{F}_t\right]
+= rF(V_t)\,dt
+}
+\end{aligned}
+$$
+Since both expressions represent the same expected change in the option value, equating them gives
+
+$$
+\left[
+\frac{1}{2}\sigma^2V_t^2F''(V_t)
++(r-\delta)V_tF'(V_t)
+\right]dt
+=
+rF(V_t)\,dt
+$$
+
+Cancelling $dt$ and rearranging yields
+
+$$
+\boxed{
+\frac{1}{2}\sigma^2V^2F''(V)
++(r-\delta)VF'(V)
+=rF(V)
+}
+$$
+
+
+
+
+
+Notice that the second-order derivative is multiplied by $V^2$, the first-order derivative by $V$, and the original function by a constant. This is the characteristic structure of a [Cauchy–Euler differential equation]{.underline}, whose general form is
+
+$$
+aV^2F''(V)+bVF'(V)+cF(V)=0
+$$
+
+where $a$, $b$ and $c$ are constants.
+
+To exploit this structure, I consider a candidate solution of the form
+
+$$
+F(V)=V^\beta
+$$
+
+The motivation for choosing a power function becomes apparent upon differentiation.
+
+| Original term | After differentiation and multiplication |
+|:---:|:---:|
+| $F(V)$ | $V^\beta$ |
+| $VF'(V)$ | $V\times\beta V^{\beta-1}=\beta V^\beta$ |
+| $V^2F''(V)$ | $V^2\times\beta(\beta-1)V^{\beta-2}=\beta(\beta-1)V^\beta$ |
+
+All three terms retain the [same power of $V$]{.underline}, allowing us to factor out $V^\beta$ and reduce the differential equation to an algebraic equation.
+
+Substituting these expressions into the valuation ODE gives
+
+$$
+\frac{1}{2}\sigma^2\beta(\beta-1)V^\beta
++(r-\delta)\beta V^\beta
+-rV^\beta=0
+$$
+
+Factoring out $V^\beta$,
+
+$$
+V^\beta
+\left[
+\frac{1}{2}\sigma^2\beta(\beta-1)
++(r-\delta)\beta-r
+\right]=0
+$$
+
+Since $V>0$, the expression inside the brackets must equal zero. This yields the [characteristic equation]{.underline}.
+
+$$
+\boxed{
+\frac{1}{2}\sigma^2\beta(\beta-1)
++(r-\delta)\beta-r=0
+}
+$$
+
+
+
+
+
+
+
+**Determining the Admissible Solution**
+
+Rearranging the characteristic equation into its standard quadratic form gives
+
+$$
+\frac{1}{2}\sigma^2\beta^2
++
+\left(r-\delta-\frac{1}{2}\sigma^2\right)\beta
+-r=0
+$$
+
+Applying the quadratic formula yields two roots.
+
+$$
+\beta_{1,2}
+=
+\frac{1}{2}
+-\frac{r-\delta}{\sigma^2}
+\pm
+\sqrt{
+\left(\frac{r-\delta}{\sigma^2}-\frac{1}{2}\right)^2
++\frac{2r}{\sigma^2}
+}
+$$
+
+For the Lichterfelde Stadium investment case, I adopt the following parameters.
+
+| Parameter | Value |
+|:---|---:|
+| Risk-free interest rate ($r$) | 4% |
+| Project value volatility ($\sigma$) | 15% |
+| Operating cash-flow yield ($\delta$) | 3.125% |
+
+For this numerical illustration, $\delta=3.125\%$ is the implied cash-flow yield consistent with the assumed positive root of $\beta=2$.
+
+Substituting these parameters into the quadratic formula gives
+
+$$
+\begin{aligned}
+\beta_{1,2}
+&= \frac{1}{2}
+-\frac{0.04-0.03125}{0.15^2}\\
+&\quad \pm
+\sqrt{
+\left(
+\frac{0.04-0.03125}{0.15^2}
+-\frac{1}{2}
+\right)^2
++\frac{2(0.04)}{0.15^2}
+}
+\end{aligned}
+$$
+
+This produces two distinct roots.
+
+$$
+\boxed{
+\beta_1=2.00,
+\qquad
+\beta_2\approx-1.778
+}
+$$
+
+Since both roots satisfy the valuation ODE, the general solution is a linear combination of the two corresponding power functions.
+
+$$
+F(V)=A_1V^{\beta_1}+A_2V^{\beta_2}
+$$
+
+Substituting the calculated roots,
+
+$$
+F(V)\approx A_1V^2+A_2V^{-1.778}
+$$
+
+We must now impose an [economic boundary condition]{.underline} to determine which solution is economically meaningful. As the underlying solar park's project value approaches zero, the opportunity to invest in it must also become worthless.
+
+$$
+\lim_{V\to0^+}F(V)=0
+$$
+
+However, the two power functions behave differently as $V$ approaches zero. For example, 
+
+$$
+\begin{aligned}
+&\lim_{V\to0^+}V^{2}=0\\[6pt]
+&\lim_{V\to0^+}V^{-1.778}=\infty
+\end{aligned}
+$$
+
+The negative root $-1.778$ violates the economic boundary condition unless $A_2=0$. Consequently, retaining only the positive root, the economically admissible solution for the Lichterfelde Stadium investment becomes
+
+$$
+\boxed{F(V)=AV^2}
+$$
+
+Having established the functional form of the [option value of waiting]{.underline}, two unknowns remain.
+
+- $A$: The constant determining the scale of the option value.
+- $V^*$: The critical project value at which immediate investment becomes optimal.
+
+
+[*[5e] Determining the Optimal Investment Threshold:*]{style="color: green"}
+
+Having established the functional form of the **option value of waiting**, $F(V)=AV^2$, the remaining question is how to determine the unknown constant $A$.
+
+To address this, consider the two alternatives available to the investor.
+
+- **Wait:** Retain the investment opportunity, represented by $F(V)=AV^2$.
+- **Invest:** Exercise the investment opportunity and receive the net project value of $V-\mathrm{CAPEX}$.
+
+The following figure illustrates how these two values evolve as the underlying project value increases.
+
+![](images/decision.png){width="800"}
+
+As illustrated above, even when the project value exceeds the initial investment cost (CAPEX) of €3 million, waiting remains more valuable than investing immediately. It is only when the project value reaches a critical threshold $V^*$ that the two curves meet tangentially. At this point, they share both the same value and the same slope.
+
+Expressing all monetary values in millions of euros, these two geometric properties provide the following equations.
+
+$$
+\begin{aligned}
+A(V^*)^2 &= V^*-3
+\qquad \text{(Equal values)}\\[6pt]
+2AV^* &= 1
+\qquad \text{(Equal slopes)}
+\end{aligned}
+$$
+
+From the second equation,
+
+$$
+V^*=\frac{1}{2A}
+$$
+
+Substituting this into the first equation allows us to determine the unknown constant $A$.
+
+$$
+\begin{aligned}
+A\left(\frac{1}{2A}\right)^2
+&=\frac{1}{2A}-3\\[6pt]
+\frac{1}{4A}&=\frac{1}{2A}-3\\[6pt]
+A&=\frac{1}{12}
+\end{aligned}
+$$
+
+We can now fully specify the value of waiting for the Lichterfelde Stadium investment $\boxed{F(V)=\frac{1}{12}V^2}$. Recall that the current project value estimated in Section [5a] is €1.235 million. How much is the opportunity to invest in this project worth today?
+
+$$
+F(V_0)
+=\frac{1}{12}\times(1.235)^2 \approx 0.1271\ \text{million €} \approx \boxed{127{,}100\ \text{€}}
+$$
+
+Interestingly, as having seen in Section [5a], although immediate investment would generate a NPV of [- €1.765 million]{style="color: red"}, the flexibility to invest in the future still carries a positive economic value of **€127,100**. But how much must the underlying project value increase before it becomes optimal to invest?
+
+Substituting the calculated value of $A$ back into the equal-slope condition gives
+
+$$
+V^*=\frac{1}{2A} =\frac{1}{2\times(1/12)} =\boxed{6\ \text{million €}}
+$$
+
+At this threshold, the value of waiting and the payoff from immediate investment coincide.
+
+$$
+\begin{aligned}
+&F(V^*)=\frac{1}{12}V^{*2} = \frac{1}{12}\times6^2=3\\[6pt]
+&\mathrm{NPV}(V^*)=V^* - \text{CAPEX} = 6-3=3
+\end{aligned}
+$$
+
+In other words, under the assumed model parameters, the investor requires a positive NPV of €3 million before surrendering the option to wait becomes economically justified.
+
+::: {.callout-important title="Investment Decision — Invest Now or Wait?"}
+
+The current project value of €1.235 million remains substantially below the optimal investment threshold of €6 million. Under the assumptions of the Dixit–Pindyck framework, the optimal decision is therefore to [**defer the investment**]{style="color: red"} while preserving the opportunity to invest should market conditions become sufficiently favourable.
+
+:::
+
+
+[*[5f] Economic Interpretation — Why Is a Positive NPV Insufficient?*]{style="color: green"}
+
+The conventional NPV investment rule suggests that an investment should be undertaken whenever its expected NPV becomes positive. However, investing immediately also means surrendering the opportunity to wait for potentially more favourable market conditions.
+
+To illustrate this, suppose the underlying project value increases from €1.235 million to €4 million. Under the conventional NPV approach, $\mathrm{NPV}=V_{new} - \text{CAPEX} = 4-3=1\ \text{million €}$. The project would generate a positive NPV of €1 million, suggesting that investment is financially attractive. However, the value of retaining the investment opportunity is
+
+$$
+F(V_{new})=\frac{1}{12}V_{new}^{2} = \frac{1}{12}\times4^2
+=1.333\ \text{million €}
+$$
+
+Consequently, investing immediately would sacrifice approximately €333,333 in economic value compared with waiting. The following table illustrates how the investment decision changes as the underlying project value increases.
+
+| Project value (€m) |  NPV (€m) | Option value (€m) | Optimal decision |
+|---:|---:|---:|:---:|
+| 1.235 | −1.765 | 0.127 | Wait |
+| 2.000 | −1.000 | 0.333 | Wait |
+| 3.000 | 0.000 | 0.750 | Wait |
+| 4.000 | 1.000 | 1.333 | Wait |
+| 5.000 | 2.000 | 2.083 | Wait |
+| **6.000** | **3.000** | **3.000** | **Invest** |
+| 7.000 | 4.000 | 4.000 | Invest |
+| 8.000 | 5.000 | 5.000 | Invest |
+
+The real options framework therefore introduces an additional consideration into the investment decision: the [opportunity cost of surrendering managerial flexibility]{.underline}. 
+
+
+By the way, what economic developments could increase the underlying project value sufficiently to justify investment? Recall that the project value (before CAPEX) represents the present value of future operating cash flows.
+
+$$
+V =
+\sum_{t=1}^{T}
+\frac{P_tQ_t-\mathrm{OPEX}_t}
+{(1+\mathrm{WACC})^t}
+$$
+
+The project value may increase through several economic and technological developments.
+
+| Economic driver | Impact on project value |
+|:---|:---|
+| Higher wholesale electricity prices | Higher merchant revenue |
+| Higher solar capture rates | Higher realised selling prices |
+| Higher carbon prices | Potentially higher electricity prices through the merit-order mechanism |
+| More favourable PPA terms | Higher contracted revenue |
+| Improved generation efficiency | Greater electricity output |
+| Lower operating expenditure | Higher operating cash flows |
+| Lower financing costs | Higher present value of future cash flows |
+
+Of course, a reduction in CAPEX would also improve investment attractiveness by lowering the investment threshold itself, while leaving the underlying project value unchanged, all else being equal.
+
+
+**What solar capture price would justify immediate investment?**
+
+To translate the theoretical investment threshold into a commercially meaningful electricity price, I investigate the required solar capture price while holding all other parameters constant.
+
+| Parameter | Value |
+|:---|---:|
+| Target project value ($V^*$) | **€6,000,000** |
+| Annual electricity generation ($Q$) | 3,150 MWh |
+| Annual OPEX | €60,000 |
+| WACC ($r$) | 7% |
+| Project lifetime ($T$) | 25 years |
+| Required capture price ($P^*$) | [Unknown]{style="color: red"} |
+
+Following the constant annual cash-flow assumption established in Section [5a], the project value can be expressed as
+
+$$
+V^* =
+(P^*Q-\mathrm{OPEX})
+\times
+\frac{1-(1+r)^{-T}}{r}
+$$
+
+Substituting the project parameters,
+
+$$
+6{,}000{,}000 =
+(3{,}150P^*-60{,}000)
+\times
+\frac{1-(1.07)^{-25}}{0.07}
+$$
+
+The present value annuity factor is
+
+$$
+\frac{1-(1.07)^{-25}}{0.07}
+\approx 11.6536
+$$
+
+Therefore, the required annual net operating cash flow is
+
+$$
+\begin{aligned}
+3{,}150P^*-60{,}000
+&=\frac{6{,}000{,}000}{11.6536}\\[6pt]
+&\approx514{,}862\ \text{EUR}
+\end{aligned}
+$$
+
+Adding annual operating expenditure gives the required annual revenue.
+
+$$
+3{,}150P^*
+\approx574{,}862\ \text{EUR}
+$$
+
+Finally, dividing by annual electricity generation gives the [required solar capture price]{.underline}.
+
+$$
+P^*
+=\frac{574{,}862}{3{,}150} \approx\boxed{182.50\ \text{EUR/MWh}}
+$$
+
+**Comparing investment thresholds**
+
+| Investment scenario | Required capture price (€/MWh) |
+|:---|---:|
+| Expected capture price (2028) | 52.70 |
+| Conventional NPV break-even price (LCOE) | 100.77 |
+| Real options investment threshold | [**182.50**]{style="color: red"} |
+
+The required capture price under the real options framework is approximately **3.46 times** the expected 2028 capture price.
+
+::: {.callout-important title="Investment Implications"}
+
+Under the assumed model parameters, the solar park would require a sustained capture price of approximately €182.50/MWh over its 25-year operating lifetime to reach the optimal investment threshold through electricity price improvements alone.
+
+This substantial gap highlights the importance of exploring alternative pathways towards investment feasibility, including reductions in installation costs, improved financing conditions, investment subsidies and additional revenue streams.
+
+:::
+
+
+
+## § Conclusions and Commercial Implications
+
+**Q1. Merchant sales or a Power Purchase Agreement?**
+
+The analysis reveals a trade-off between revenue maximisation and financing capacity. While merchant sales generate 19.3% higher expected revenue in the first year, the PPA provides greater revenue certainty, reduces the assumed cost of capital and supports 8.5% more debt financing.
+
+| Commercial consideration | Preferred strategy |
+|:---|:---|
+| Expected first-year revenue | Merchant |
+| Revenue stability | PPA |
+| Financing cost | PPA |
+| Borrowing capacity | PPA |
+| Exposure to electricity price upside | Merchant |
+| Project NPV under current assumptions | PPA |
+
+From a commercial perspective, the preferred revenue strategy ultimately depends on the investor's risk appetite, financing constraints and expectations of future electricity prices. However, neither strategy generates a positive NPV under the current assumptions.
+
+**Q2. Invest now or wait?**
+
+Both the conventional investment appraisal and the real options analysis support deferring the investment. The estimated project value of €1.235 million remains substantially below the initial investment cost of €3 million. Under the assumed real options parameters, the optimal investment threshold increases further to €6 million.
+
+**Commercial relevance and limitations**
+
+The practical relevance of these findings differs across the analytical methods employed.
+
+| Analytical component | Commercial relevance |
+|:---|:---|
+| Capture price and cannibalisation | Estimating the market value of future renewable generation |
+| Merchant vs. PPA comparison | Revenue strategy selection and price risk management |
+| Negative-price clauses | Contract negotiation and revenue protection |
+| P90, CFADS and DSCR | Assessing bankability and debt financing capacity |
+| WACC, LCOE and NPV | Investment screening and financial feasibility |
+| Real options analysis | Evaluating investment flexibility and strategic timing |
+
+While the conventional financial metrics provide a practical foundation for investment appraisal, the numerical results of the real options analysis require more cautious interpretation.
+
+The Dixit–Pindyck framework assumes a perpetual investment opportunity, constant investment costs and a geometric Brownian motion for project value. Furthermore, the operating cash-flow yield was calibrated to reproduce the illustrative value of $\beta=2$.
+
+In practice, renewable energy developers face finite development rights, planning deadlines, changing installation costs, grid connection constraints and evolving regulatory conditions.
+
+Consequently, the calculated investment threshold of €6 million and the corresponding capture price of €182.50/MWh should be interpreted as [illustrative model outcomes]{.underline}, rather than actionable commercial investment triggers.
+
+**Commercial recommendation**
+
+Under the current assumptions, I would recommend postponing the investment and prioritising further investigation into:
+
+- CAPEX reduction through competitive procurement.
+- PPA renegotiation, particularly the strike price and negative-price clause.
+- Alternative financing structures and public support mechanisms.
+- Additional revenue opportunities through flexibility and energy storage.
+
+The central commercial finding is that [**higher expected revenue does not necessarily translate into greater investment attractiveness**]{.underline}. Revenue predictability, financing costs, downside risk and the flexibility to defer investment are equally important considerations in renewable energy investment decisions.
+
+
+
+
+
+
+
+In the electricity analysis, I estimated that the electrification of heating would introduce an additional electricity demand of **6,680 MWh/a**. This appendix explains how I arrived at this figure.
+
+
+
+
+
+
+## § Appendix A — Heating Demand Modelling {#sec-heating}
+
+[*[A1] Estimating Annual Heat Demand*]{style="color: green"}
+
+Following the same building classification used in the electricity demand model, I estimate annual heat demand for three building categories, distinguishing between [space heating]{.underline} and [domestic hot water]{.underline}.
+
+| Building category | Buildings | Floor area (m²) | Heat demand (MWh/a) |
+|:---|---:|---:|---:|
+| Private dwellings | 655 | 199,586 | 24,746.8 |
+| Commercial residences | 13 | 29,733 | 4,014 |
+| Non-residential buildings | 40 | 50,515 | 4,379 |
+| **Total** | **708** | **279,834** | **33,139.8** |
+
+Annual heat demand is estimated by multiplying the relevant floor area by the corresponding specific heat consumption rate.
+
+$$
+Q_{\mathrm{annual}} =
+\sum_i A_i \times
+(q_i^{\mathrm{space}} + q_i^{\mathrm{water}})
+$$
+
+The specific heat consumption rates are obtained from the following sources.
+
+- **Private dwellings:** TABULA Scientific Report Germany, Tables 24 and 27, differentiated by construction period.
+- **Commercial residences:** BMG/Curacon (2023), weather-corrected consumption benchmarks.
+- **Non-residential buildings:** Bekanntmachung 2021, Anlage 1, Table 1, differentiated by building use.
+
+The estimated annual heat demand amounts to [**33,140 MWh/a**]{.underline}, comprising 28,489 MWh for space heating and 4,651 MWh for domestic hot water.
+
+The next question is how much of this heat demand could be supplied through locally available heat sources, and how much electricity would be required to operate the associated heat pumps.
+
+
+
+
+[*[A2] Constructing Hourly Heat Demand Profiles*]{style="color: green"}
+
+Unlike electricity demand, which follows standard load profiles, space heating demand is primarily driven by [outdoor temperature]{.underline}.
+
+I therefore use hourly temperature observations from the German Weather Service (DWD), Berlin-Dahlem weather station (ID 00403), for 2023.
+
+**Space heating**
+
+Assuming a heating threshold of 12°C, I calculate the heating degree hours as
+
+$$
+DH_t = \max(12-T_t,0)
+$$
+
+where $T_t$ denotes the outdoor temperature at hour $t$.
+
+In 2023, outdoor temperatures fell below 12°C for **4,873 hours (56% of the year)**.
+
+Following the same normalisation approach used in electricity demand modelling, hourly space heating demand is calculated as
+
+$$
+Q_t^{\mathrm{space}} =
+28{,}489
+\times
+\frac{DH_t}{\sum_{s=1}^{8760}DH_s}
+$$
+
+**Domestic hot water**
+
+I assume that domestic hot water demand remains constant throughout the year.
+
+$$
+Q_t^{\mathrm{water}} =
+\frac{4{,}651}{8{,}760}
+\approx 0.531 \text{ MWh}
+$$
+
+Combining both components gives the [hourly heat demand profile]{.underline} for Lichterfelde-Ost.
+
+$$
+Q_t^{\mathrm{heat}} =
+Q_t^{\mathrm{space}} + Q_t^{\mathrm{water}}
+$$
+
+
+
+
+
+
+
+## § Appendix B — Heating Supply Potential
+
+To meet the annual heat demand of 33,140 MWh, I investigate a [cellular district heating approach]{.underline}, grouping neighbouring buildings into smaller clusters according to locally available heat sources.
+
+Each cold district heating network operates through a shared water loop at approximately **8–18°C**. Individual heat pumps then raise the temperature to the level required for space heating and domestic hot water.
+
+![](images/coldnetwork.png){width="500"}
+
+Based on local geographical conditions and land availability, I consider three heating solutions.
+
+- **Wastewater-source heat pumps:** Dense residential blocks located along sewer infrastructure with limited drilling space.
+- **Ground-source heat pumps:** Buildings with adjacent open land suitable for geothermal boreholes, including Lichterfelde Stadium, BSP University and Bethel Hospital.
+- **Air-source heat pumps:** Buildings where access to shared heat sources is geographically constrained.
+
+The next step is to identify suitable [energy hubs]{.underline} and determine how much heat demand each cluster could accommodate.
+
+
+[*[B1] Identifying Energy Hubs and Heating Clusters*]{style="color: green"}
+
+Based on the spatial distribution of heat demand, existing sewer infrastructure and available land for geothermal drilling, I identify [17 potential heating clusters]{.underline} across Lichterfelde-Ost.
+
+![](images/infra.png){width="600"}
+
+| Heat source | Number of clusters |
+|:---|---:|
+| Wastewater | 10 |
+| Geothermal | 6 |
+| Air | 1 |
+| **Total** | **17** |
+
+![](images/npro.png){width="800"}
+
+Together, these 17 clusters could supply **24,620 MWh/a**, covering approximately 74% of the neighbourhood's annual heat demand.
+
+| Heat demand | Total (MWh/a) | Clusters (MWh/a) | Coverage |
+|:---|---:|---:|---:|
+| Space heating | 28,489 | 20,073 | 70% |
+| Domestic hot water | 4,651 | 4,547 | 98% |
+| **Total** | **33,140** | **24,620** | **74%** |
+
+The remaining [**8,520 MWh/a**]{.underline} is assumed to be supplied by individual air-source heat pumps. [**However, supplying heat through these systems requires additional electricity. How much electricity would be needed to operate the heat pumps?**]{style="color:red"}
+
+
+
+[*[B2] Estimating Electricity Demand for Heat Pump Operation*]{style="color: green"}
+
+To estimate the additional electricity required for heating, I examine two representative clusters using different heat sources.
+
+**Example 1 — Wastewater-based heating (Promenadenstraße, Cluster 06)**
+
+![](images/A.png){width="600"}
+
+The cluster requires 1,786 MWh of heat annually, comprising 1,465 MWh for space heating and 321 MWh for domestic hot water. With a thermal capacity of 771 kW and 1,458 equivalent full-load hours, the estimated annual electricity requirement for the entire system is [**440 MWh**]{.underline}.
+
+**Example 2 — Geothermal heating (Community Centre, Cluster 04)**
+
+![](images/B.png){width="600"}
+
+The cluster requires 1,074 MWh of heat annually. Assuming a geothermal extraction rate of 37.5 W/m, the required borehole length is calculated as
+
+$$
+L = \frac{431{,}000}{37.5}
+\approx 11{,}493 \text{ m}
+$$
+
+This corresponds to approximately 52 boreholes at a depth of 220 metres each. The estimated annual electricity requirement is [**348 MWh**]{.underline}. Aggregating the electricity requirements across all 17 clusters gives an additional annual electricity demand of approximately [**6,680 MWh/a**]{.underline}.
+
+
+
+[*[B3] Implications for Electricity Self-Sufficiency*]{style="color: green"}
+
+The proposed 17 heating clusters could satisfy approximately 74% of Lichterfelde-Ost's annual heat demand, requiring an additional 6,680 MWh of electricity annually.
+
+![](images/breakdown.png){width="700"}
+
+Combining this additional electricity requirement with the existing electricity demand gives the following annual energy balance.
+
+| Electricity balance | MWh/a |
+|:---|---:|
+| Existing electricity demand | 7,238 |
+| Additional electricity demand for heating clusters | 6,680 |
+| **Combined electricity demand** | **13,918** |
+| **Full rooftop PV generation potential** | **14,798** |
+| **Annual electricity surplus** | **880** |
+
+Under full rooftop PV development, annual electricity generation could therefore exceed the combined electricity demand by approximately [**880 MWh**]{.underline}.
+
+However, two limitations remain.
+
+- **Remaining heat demand:** The electricity required by individual air-source heat pumps supplying the remaining 8,520 MWh of heat has yet to be incorporated.
+- **Temporal mismatch:** Heat pump electricity consumption increases during winter, precisely when solar generation is lowest.
+
+Consequently, achieving [annual electricity self-sufficiency]{.underline} does not necessarily guarantee [hourly energy independence]{.underline}.
+
+
+
+
+
+## § References and Data Sources
+
+*1. Study Area and Project Background*
+
+- Berlin Senate (2026). [Stromausfall im Berliner Südwesten](https://www.berlin.de/sen/web/presse/pressemitteilungen/2026/pressemitteilung.1629952.php).
+- Statistische Ämter des Bundes und der Länder (2022). [Zensus 2022 – Population and Housing Census](https://www.zensus2022.de/).
+- Geoportal Berlin. [ALKIS Berlin – Building Footprints](https://gdi.berlin.de/geonetwork/geonetwork/api/records/986ea575-6141-36f1-89e1-1cbf27fe0c7d).
+- Berlin Senate. [Energieatlas Berlin](https://energieatlas.berlin.de/).
+
+*2. Electricity Demand Modelling*
+
+- co2online. [Stromspiegel für Deutschland](https://www.stromspiegel.de/).
+- Curacon (2023). [Evaluation des Energieverbrauchs stationärer Pflegeeinrichtungen](https://www.bundesgesundheitsministerium.de/service/publikationen/details/evaluation-des-energieverbrauchs-stationaerer-pflegeeinrichtungen-ergebnisbericht-fuer-das-bundesministerium-fuer-gesundheit). Bundesministerium für Gesundheit.
+- BMWi & BMI (2021). [Regeln für Energieverbrauchswerte und Vergleichswerte im Nichtwohngebäudebestand](https://geg-info.de/geg/210503_bmwi_bmi_regeln_energieverbrauchskennwerte_nichtwohnbestand.pdf).
+- BDEW. [Standardlastprofile Strom](https://www.bdew.de/energie/standardlastprofile-strom/).
+- `standardlastprofile`. [Standard Load Profiles for Electricity – R Package Documentation](https://flrd.github.io/standardlastprofile/articles/slp-electricity.html).
+
+*3. Solar PV Potential and Generation Modelling*
+
+- Bundesnetzagentur. [Marktstammdatenregister (MaStR)](https://www.marktstammdatenregister.de/MaStR).
+- Geoportal Berlin. [Solarpotenzial – Solarrechner (Umweltatlas)](https://gdi.berlin.de/geonetwork/srv/api/records/d721672d-e309-4fcf-8159-92e405637d1a).
+- European Commission, Joint Research Centre. [Photovoltaic Geographical Information System (PVGIS)](https://re.jrc.ec.europa.eu/pvg_tools/en/).
+- European Commission, Joint Research Centre. [PVGIS API Documentation](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en).
+
+*4. Energy Markets and Investment Valuation*
+
+- European Energy Exchange (EEX). [German Power Markets](https://www.eex.com/en/markets/power/german-power-markets).
+- European Energy Exchange (EEX). [Market Data Hub](https://www.eex.com/en/market-data/market-data-hub).
+- Dixit, A. K., & Pindyck, R. S. (1994). [Investment under Uncertainty](https://www.jstor.org/stable/j.ctt7sncv). Princeton University Press.
+
+*5. Heating Demand and Thermal Energy Systems*
+
+- Institut Wohnen und Umwelt (IWU). [TABULA – Scientific Report Germany](https://episcope.eu/fileadmin/tabula/public/docs/scientific/DE_TABULA_ScientificReport_IWU.pdf), Tables 24 and 27.
+- Deutscher Wetterdienst (DWD). [Historical Hourly Air Temperature Observations](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/). Berlin-Dahlem, Station 00403, 2023.
+- nPro. [Cold District Heating Networks](https://www.npro.energy/main/en/knowledge/5gdhc-networks/cold-district-heating).
+
+*6. Software and Analytical Tools*
+
+- [R Statistical Computing](https://www.r-project.org/)
+- [QGIS](https://qgis.org/)
+- [GeoJSON.io](https://geojson.io/)
+- [nPro](https://www.npro.energy/)
+- [Quarto](https://quarto.org/)

@@ -22,7 +22,7 @@ format:
 ::: {#about-block}
 # Welcome to my website!
 
-I am a scholar dedicated to understanding the complexities of our stochastic world. This website offers a window into my research and selected findings accumulated over years of my academic and applied work. My research interests lie at the intersection of Bayesian computing, quantitative finance, data engineering, and energy markets. I also have a personal interest in data-driven urban transformation. Here, you'll find a selection of my work, along with recent insights and ongoing developments from my current studies.
+I am a scholar dedicated to understanding the complexities of our stochastic world. This website offers a window into my research and selected findings accumulated over years of my academic and applied work. My research interests lie at the intersection of Bayesian computing, quantitative finance, data engineering, and energy transition. I also have a personal interest in data-driven urban transformation. Here, you'll find a selection of my work, along with recent insights and ongoing developments from my current studies.
 
 Please feel free to [contact me](mailto:kimmk0810@gmail.com) if you have any questions or would like to discuss potential projects.
 
@@ -34,15 +34,12 @@ Valuation/Risk Modeling <br>
 Stochastic Modeling <br>
 Nonparametric Bayesian Computing <br>
 Data Engineering <br>
-Sustainability <br>
+Energy Transition <br>
 
 :::
 ::: {.g-col-12 .g-col-sm-6}
 #### Education
 ::: {.smaller}
-Ph.D Computing <br>
-<small>Dublin City University, Ireland </small>
-
 M.Sc Financial Mathematics <br>
 <small>University of York, UK </small>
 
